@@ -5,7 +5,10 @@ import {
     testController,
 } from "../controllers/authController.js";
 import { isAdmin, requireSignIn } from "../middlewares/authMiddleware.js";
-import Order from '../models/orderModel.js'
+import mongoose from "mongoose";
+import Order from "../models/orderModel.js";
+import Product from "../models/Product.js";
+import User from "../models/userModel.js";
 import {
     sendOrderConfirmationEmail,
     sendOrderNotificationEmail,
@@ -70,38 +73,71 @@ router.get('/product-stats', async (req, res) => {
 
 
 router.post("/confirm-order", requireSignIn, async (req, res) => {
-    const { order, customerEmail, customerName, customerPhone } = req.body;
+    const requested = req.body?.order?.items;
+    if (!Array.isArray(requested) || requested.length < 1 || requested.length > 100) {
+        return res.status(400).json({ message: "Add between 1 and 100 products to your cart." });
+    }
 
-    console.log('Incoming request body:', req.body); // Log the incoming request
+    const quantities = new Map();
+    for (const item of requested) {
+        if (!mongoose.isObjectIdOrHexString(item?.productId) ||
+            !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99) {
+            return res.status(400).json({ message: "Invalid product or quantity." });
+        }
+        const id = item.productId.toLowerCase();
+        if (quantities.has(id)) {
+            return res.status(400).json({ message: "Each product may appear once per order." });
+        }
+        quantities.set(id, item.quantity);
+    }
 
     try {
-        // Create a new order
-        const newOrder = await new Order({
-            userId: req.user._id, // Link order to the logged-in user
-            items: order.items,
-            total: order.total,
-        }).save();
+        const [customer, products] = await Promise.all([
+            User.findById(req.user._id).select("name email phone"),
+            Product.find({ _id: { $in: [...quantities.keys()] } }).select("name image price"),
+        ]);
+        if (!customer) {
+            return res.status(401).json({ message: "Please sign in again." });
+        }
+        if (products.length !== quantities.size ||
+            products.some(({ price }) => !Number.isFinite(price) || price < 0)) {
+            return res.status(409).json({ message: "Some items are unavailable. Refresh your cart." });
+        }
 
-        // Fetch the newly created order with populated product details
-        const populatedOrder = await Order.findById(newOrder._id)
-            .populate({
-                path: 'items.productId',
-                select: 'name image' // Ensure to select fields you need
-            });
+        const items = products.map(product => ({
+            productId: product._id,
+            quantity: quantities.get(String(product._id)),
+            price: Math.round(product.price * 100) / 100,
+        }));
+        const total = items.reduce((sum, item) =>
+            sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
+        const order = await Order.create({ userId: customer._id, items, total });
+        const productById = new Map(products.map(product => [String(product._id), product]));
+        const receipt = {
+            ...order.toObject(),
+            items: items.map(item => ({
+                ...item,
+                productId: productById.get(String(item.productId)),
+            })),
+        };
 
-        // Send confirmation email
-        await sendOrderConfirmationEmail(populatedOrder, customerEmail);
-        await sendOrderNotificationEmail({
-            ...populatedOrder._doc, // Spread the populated order details
-            customerName,
-            customerEmail,
-            customerPhone,
-        });
-
-        res.status(200).json({ message: "Order confirmed and emails sent!", order: populatedOrder });
+        if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
+            const notifications = [sendOrderConfirmationEmail(receipt, customer.email)];
+            if (process.env.ADMIN_EMAIL) {
+                notifications.push(sendOrderNotificationEmail({
+                    ...receipt,
+                    customerName: customer.name,
+                    customerEmail: customer.email,
+                    customerPhone: customer.phone,
+                }));
+            }
+            await Promise.allSettled(notifications);
+        }
+        return res.status(201).json({ message: "Order confirmed.", order: receipt });
     } catch (error) {
-        console.error('Error confirming order:', error); // Log the error details
-        res.status(500).json({ success: false, message: "Error confirming order." });
+        console.error("Order creation failed:", error.name);
+        return res.status(500).json({ message: "Error confirming order." });
     }
 });
+
 export default router;
