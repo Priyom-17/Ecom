@@ -20,7 +20,7 @@ export default function ManageStore() {
     const headers = { Authorization: `Bearer ${token}` };
     const [orderResponse, productResponse] = await Promise.all([
       axios.get(`${api}/admin/orders`, { headers }),
-      axios.get(`${api}/products/productData`),
+      axios.get(`${api}/admin/products`, { headers }),
     ]);
     setOrders(orderResponse.data);
     setProducts(productResponse.data);
@@ -80,6 +80,11 @@ export default function ManageStore() {
         </form>
         <ul>{products.map(item => <li key={item._id}>{item.name} · ৳{item.price}{' '}
           <button type="button" className="btn btn-link" disabled={busy} onClick={() => setProduct(item)}>Edit</button>
+          <button type="button" className="btn btn-link" disabled={busy}
+            onClick={() => update('patch', `products/${item._id}`, { archived: !item.archived })}>
+            {item.archived ? 'Restore' : 'Archive'}
+          </button>
+          {item.archived && <span>Archived</span>}
         </li>)}</ul>
         <h2>Recent orders</h2>
         {orders.length === 0 && <p>No orders yet.</p>}

@@ -94,7 +94,7 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
     try {
         const [customer, products] = await Promise.all([
             User.findById(req.user._id).select("name email phone"),
-            Product.find({ _id: { $in: [...quantities.keys()] } }).select("name image price"),
+            Product.find({ _id: { $in: [...quantities.keys()] }, archived: { $ne: true } }).select("name image price"),
         ]);
         if (!customer) {
             return res.status(401).json({ message: "Please sign in again." });

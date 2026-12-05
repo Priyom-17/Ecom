@@ -61,6 +61,28 @@ async function saveProduct(req, res, next) {
     next(error);
   }
 }
+router.get('/products', async (req, res, next) => {
+  try {
+    res.json(await Product.find().sort({ name: 1 }));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/products/:id', async (req, res, next) => {
+  const { archived } = req.body;
+  if (!mongoose.isObjectIdOrHexString(req.params.id) || typeof archived !== 'boolean') {
+    return res.status(400).json({ message: 'Invalid product or visibility.' });
+  }
+  try {
+    const product = await Product.findByIdAndUpdate(req.params.id, { archived }, { new: true });
+    if (!product) return res.status(404).json({ message: 'Product not found.' });
+    res.json(product);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/products', saveProduct);
 router.put('/products/:id', saveProduct);
 
