@@ -8,7 +8,6 @@ import SearchIcon from '@mui/icons-material/Search';
 import ShoppingCartIcon from '@mui/icons-material/ShoppingCart';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import MenuIcon from '@mui/icons-material/Menu';
-import Dashboard from './../../pages/user/Dashboard';
 
 const Header = ({ onSearch }) => {
   const [auth, setAuth] = useAuth();
@@ -68,6 +67,11 @@ const Header = ({ onSearch }) => {
                   Dashboard
                 </Typography>
               </MenuItem>
+              {auth.user.role === 1 && (
+                <MenuItem component={NavLink} to="/manage" onClick={handleMenuClose}>
+                  Manage store
+                </MenuItem>
+              )}
              
             </>
           ) : (
