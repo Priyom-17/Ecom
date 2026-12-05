@@ -1,0 +1,67 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import Product from '../models/Product.js';
+import Order from '../models/orderModel.js';
+import { isAdmin, requireSignIn } from '../middlewares/authMiddleware.js';
+
+const router = express.Router();
+router.use(requireSignIn, isAdmin);
+
+router.get('/orders', async (req, res, next) => {
+  try {
+    const orders = await Order.find().sort({ createdAt: -1 }).limit(100)
+      .populate('userId', 'name email phone address')
+      .populate('items.productId', 'name');
+    res.json(orders);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.patch('/orders/:id', async (req, res, next) => {
+  const { status } = req.body;
+  const previous = { processing: 'pending', shipped: 'processing', delivered: 'shipped' };
+  if (!mongoose.isObjectIdOrHexString(req.params.id) ||
+      !Object.hasOwn(previous, status)) {
+    return res.status(400).json({ message: 'Invalid order or status.' });
+  }
+  const current = previous[status];
+  const condition = current === 'pending'
+    ? { $or: [{ status: current }, { status: { $exists: false } }] }
+    : { status: current };
+  try {
+    const order = await Order.findOneAndUpdate(
+      { _id: req.params.id, ...condition }, { status }, { new: true },
+    );
+    if (!order) return res.status(409).json({ message: 'Order changed. Reload and try again.' });
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+});
+
+async function saveProduct(req, res, next) {
+  const { name, description, price, image = '' } = req.body;
+  const { id } = req.params;
+  if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
+      typeof description !== 'string' || !description.trim() || description.length > 2000 ||
+      !Number.isFinite(price) || price < 0 || price > 10000000 ||
+      typeof image !== 'string' || image.length > 2048 || (image && !/^https:\/\//i.test(image)) ||
+      (id && !mongoose.isObjectIdOrHexString(id))) {
+    return res.status(400).json({ message: 'Enter a name, description, valid price and an optional HTTPS image URL.' });
+  }
+  const fields = { name: name.trim(), description: description.trim(), price: Math.round(price * 100) / 100, image };
+  try {
+    const product = id
+      ? await Product.findByIdAndUpdate(id, fields, { new: true, runValidators: true })
+      : await Product.create(fields);
+    if (!product) return res.status(404).json({ message: 'Product not found.' });
+    res.status(id ? 200 : 201).json(product);
+  } catch (error) {
+    next(error);
+  }
+}
+router.post('/products', saveProduct);
+router.put('/products/:id', saveProduct);
+
+export default router;

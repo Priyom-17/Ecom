@@ -1,0 +1,103 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { useAuth } from '../../context/auth';
+
+const api = `${process.env.REACT_APP_API || ''}/api/v1`;
+const blank = { name: '', description: '', price: '', image: '' };
+const nextStatus = { pending: 'processing', processing: 'shipped', shipped: 'delivered' };
+
+export default function ManageStore() {
+  const [auth] = useAuth();
+  const token = auth.token?.accestoken;
+  const [orders, setOrders] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [product, setProduct] = useState(blank);
+  const [authorized, setAuthorized] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+
+  const load = useCallback(async () => {
+    const headers = { Authorization: `Bearer ${token}` };
+    const [orderResponse, productResponse] = await Promise.all([
+      axios.get(`${api}/admin/orders`, { headers }),
+      axios.get(`${api}/products/productData`),
+    ]);
+    setOrders(orderResponse.data);
+    setProducts(productResponse.data);
+    setAuthorized(true);
+  }, [token]);
+
+  useEffect(() => {
+    setAuthorized(false);
+    if (!token) return;
+    load().catch(() => setMessage('Sign in with an administrator account to manage the store.'));
+  }, [load, token]);
+
+  async function update(method, path, data) {
+    setBusy(true);
+    setMessage('');
+    try {
+      await axios({ method, url: `${api}/admin/${path}`, data,
+        headers: { Authorization: `Bearer ${token}` } });
+      await load();
+      setMessage('Saved.');
+      return true;
+    } catch (error) {
+      setMessage(error.response?.data?.message || 'Could not refresh the store. Reload before retrying.');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!token) return <main className="container py-4"><a href="/login">Sign in to manage the store</a></main>;
+  return (
+    <main className="container py-4">
+      <h1>Manage store</h1>
+      {message && <p role="status">{message}</p>}
+      {authorized && <>
+        <h2>Products</h2>
+        <form className="mb-4" onSubmit={async event => {
+          event.preventDefault();
+          const saved = await update(product._id ? 'put' : 'post',
+            product._id ? `products/${product._id}` : 'products',
+            { ...product, price: Number(product.price) });
+          if (saved) setProduct(blank);
+        }}>
+          <fieldset disabled={busy}>
+            <legend>{product._id ? 'Edit product' : 'Add product'}</legend>
+            <label className="d-block">Name<input className="form-control" required maxLength={120} value={product.name}
+              onChange={event => setProduct({ ...product, name: event.target.value })} /></label>
+            <label className="d-block">Description<textarea className="form-control" required maxLength={2000} value={product.description}
+              onChange={event => setProduct({ ...product, description: event.target.value })} /></label>
+            <label className="d-block">Price (৳)<input className="form-control" required type="number" min="0" max="10000000" step="0.01" value={product.price}
+              onChange={event => setProduct({ ...product, price: event.target.value })} /></label>
+            <label className="d-block">Image URL<input className="form-control" type="url" value={product.image || ''}
+              onChange={event => setProduct({ ...product, image: event.target.value })} /></label>
+            <button className="btn btn-primary mt-2">Save product</button>
+            {product._id && <button type="button" className="btn btn-link" onClick={() => setProduct(blank)}>Cancel edit</button>}
+          </fieldset>
+        </form>
+        <ul>{products.map(item => <li key={item._id}>{item.name} · ৳{item.price}{' '}
+          <button type="button" className="btn btn-link" disabled={busy} onClick={() => setProduct(item)}>Edit</button>
+        </li>)}</ul>
+        <h2>Recent orders</h2>
+        {orders.length === 0 && <p>No orders yet.</p>}
+        {orders.map(order => {
+          const status = order.status || 'pending';
+          return <article key={order._id} className="border rounded p-3 mb-3">
+            <h3 className="h5">Order {order._id}</h3>
+            <p>{order.userId?.name} · {order.userId?.email} · {order.userId?.phone}</p>
+            {order.userId?.address && <p>{order.userId.address}</p>}
+            <ul>{order.items.map(item => <li key={item._id}>{item.productId?.name || 'Product'} × {item.quantity}</li>)}</ul>
+            <p>৳{order.total} · {status}</p>
+            {nextStatus[status] && <button type="button" disabled={busy} className="btn btn-outline-primary"
+              onClick={() => update('patch', `orders/${order._id}`, { status: nextStatus[status] })}>
+              Mark as {nextStatus[status]}
+            </button>}
+          </article>;
+        })}
+      </>}
+    </main>
+  );
+}
