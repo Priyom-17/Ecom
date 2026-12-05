@@ -10,7 +10,7 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchProductStats = async () => {
       try {
-        const { data } = await axios.get(`${process.env.REACT_APP_API}/api/v1/auth/product-stats`);
+        const { data } = await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/auth/product-stats`);
         setProductStats(data);
       } catch (error) {
         console.error('Error fetching product stats:', error);

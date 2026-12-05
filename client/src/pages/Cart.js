@@ -34,7 +34,7 @@ const Cart = () => {
     };
 
     try {
-        await axios.post(`${process.env.REACT_APP_API}/api/v1/auth/confirm-order`, {
+        await axios.post(`${process.env.REACT_APP_API || ''}/api/v1/auth/confirm-order`, {
             order,
             customerEmail: auth.user.email,
             customerName: auth.user.name,

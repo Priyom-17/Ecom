@@ -24,7 +24,7 @@ const ProtectedRoute = ({ children }) => {
       }
 
       try {
-        await axios.get(`${process.env.REACT_APP_API}/api/v1/auth/test`, {
+        await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/auth/test`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         setLoading(false); // Token is valid, proceed to the dashboard

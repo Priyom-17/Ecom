@@ -13,7 +13,7 @@ const Orders = () => {
       if (!auth.user) return; // Do not fetch if user is not logged in
 
       try {
-        const response = await axios.get(`${process.env.REACT_APP_API}/api/v1/auth/orders`, {
+        const response = await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/auth/orders`, {
           headers: {
             'Authorization': `Bearer ${auth.token.accestoken}`,
           },
