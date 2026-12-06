@@ -12,7 +12,10 @@ as the health check. Keep Atlas limited to approved network ranges. Set
 
 Sign in as the existing administrator and open Manage store. Add or edit catalog
 entries, archive demo products, and process orders through processing, shipped and
-delivered. Archived products remain referenced by previous orders.
+delivered. When marking an order shipped, enter the courier tracking number if available.
+Cancel pending or processing orders from Manage store. New orders restore the stock
+recorded as reserved at checkout. Review stock manually for older cancelled orders.
+Archived products remain referenced by previous orders.
 
 ## Demo catalog sources
 
@@ -27,9 +30,9 @@ with the merchant before publishing a commercial catalog.
 ## Production handover
 
 Replace preview contact details, catalog and draft terms with approved merchant
-information. Verify stock, courier coverage and fulfillment procedures. Use an
-approved payment gateway account for advance payments, a verified outbound email
-provider, and hosting with a production support and backup arrangement. Run a
+information. Verify stock, courier coverage and fulfillment procedures. Checkout is cash on delivery only. Confirm who handles dispatch, delivery disputes
+and returns. Configure a verified email provider if email notifications are used,
+and confirm the production hosting and database backup arrangements. Run a
 browser purchase and administrator fulfillment check before opening to customers.
 
 To roll back, select the previous successful release in Render. Preserve database
