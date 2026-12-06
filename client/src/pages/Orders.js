@@ -31,7 +31,10 @@ const Orders = () => {
       setFailed(true);
       setLoadedToken(token);
     });
-    async function cancel(id) {
+    return () => controller.abort();
+  }, [token]);
+
+  async function cancel(id) {
     if (!window.confirm('Cancel this order?')) return;
     setCancelling(id);
     setNotice('');
@@ -46,9 +49,6 @@ const Orders = () => {
       setCancelling(null);
     }
   }
-
-  return () => controller.abort();
-  }, [token]);
 
   return (
     <Layout title="My Orders">
