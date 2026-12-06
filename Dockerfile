@@ -10,8 +10,8 @@ ENV NODE_ENV=production
 WORKDIR /shop/server
 COPY server/package*.json ./
 RUN npm ci --omit=dev
-COPY server/ ./
-COPY --from=storefront /shop/client/build /shop/client/build
+COPY --chown=node:node server/ ./
+COPY --chown=node:node --from=storefront /shop/client/build /shop/client/build
 USER node
 EXPOSE 8080
 CMD ["node", "server.js"]
