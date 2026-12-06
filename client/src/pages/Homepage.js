@@ -1,160 +1,73 @@
-// src/components/Homepage.js
 import React, { useState } from 'react';
-import { Grid, Card, CardContent, CardMedia, Typography, Button, Modal, Box, Snackbar, Alert } from '@mui/material';
+import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+import DevicesOutlined from '@mui/icons-material/DevicesOutlined';
+import { Link } from 'react-router-dom';
 import Layout from '../components/Layout/Layout';
 import { useCart } from '../context/cartcontext';
+import './Storefront.css';
 
-const Homepage = ({ filteredProducts }) => {
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
-  const { cartItems, addToCart, removeFromCart } = useCart();
+function ProductImage({ product }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="storefront-image">
+      {product.image && !failed
+        ? <img src={product.image} alt={product.name} loading="lazy" onError={() => setFailed(true)} />
+        : <DevicesOutlined aria-hidden="true" />}
+    </div>
+  );
+}
 
-  const handleOpen = (product) => {
-    setSelectedProduct(product);
-  };
+const formatPrice = price => `৳${Number(price).toLocaleString('en-BD')}`;
 
-  const handleClose = () => {
-    setSelectedProduct(null);
-  };
+export default function Homepage({ filteredProducts, catalogStatus }) {
+  const [selected, setSelected] = useState(null);
+  const { cartItems, addToCart } = useCart();
+  const inCart = product => cartItems.some(item => item._id === product._id);
 
-  const handleAddToCart = (product) => {
-    addToCart(product);
-    setSnackbarOpen(true);
-  };
-
-  const handleRemoveFromCart = (productId) => {
-    removeFromCart(productId);
-  };
-
-  const handleSnackbarClose = () => {
-    setSnackbarOpen(false);
-  };
-
-  const isInCart = (productId) => {
-    return cartItems.some((item) => item._id === productId);
-  };
+  function purchaseAction(product) {
+    return inCart(product)
+      ? <Button component={Link} to="/cart" variant="outlined">View cart</Button>
+      : <Button variant="contained" onClick={() => addToCart(product)}>Add to cart</Button>;
+  }
 
   return (
-    <Layout title="Shop Now">
-      <Box sx={{ backgroundColor: 'black', minHeight: '100vh', padding: 3 }}>
-        <Grid container spacing={3}>
-          {filteredProducts.map((product, index) => (
-            <Grid item xs={12} sm={6} md={4} key={index}>
-              <Card sx={{ maxWidth: 345, cursor: 'pointer', bgcolor: 'grey.900', color: 'white' }} onClick={() => handleOpen(product)}>
-                <CardMedia
-                  component="img"
-                  height="200"
-                  image={product.image || undefined}
-                  alt={product.name}
-                  sx={{ objectFit: 'contain' }}
-                />
-                <CardContent>
-                  <Typography gutterBottom variant="h5" component="div" sx={{ color: 'white' }}>
-                    {product.name}
-                  </Typography>
-                  <Typography variant="body2" sx={{ color: 'grey.400' }}>
-                    {product.description}
-                  </Typography>
-                  <Typography variant="h6" sx={{ color: 'white' }}>
-                    ৳{product.price}
-                  </Typography>
-                  <Button
-                    variant="contained"
-                    color={isInCart(product._id) ? 'error' : 'primary'}
-                    fullWidth
-                    sx={{
-                      mt: 2,
-                      position: 'relative',
-                      backgroundColor: isInCart(product._id) ? '#ff4d4d' : 'primary.main',
-                      '&:hover': {
-                        backgroundColor: isInCart(product._id) ? '#ff1a1a' : 'transparent',
-                        boxShadow: '0 0 10px 4px #39ff14',
-                        border: '1px solid #39ff14',
-                      },
-                      border: '1px solid transparent',
-                    }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (isInCart(product._id)) {
-                        handleRemoveFromCart(product._id);
-                      } else {
-                        handleAddToCart(product);
-                      }
-                    }}
-                  >
-                    {isInCart(product._id) ? 'Remove from Cart' : 'Add to Cart'}
-                  </Button>
-                </CardContent>
-              </Card>
-            </Grid>
+    <Layout title="Shop TechMania">
+      <section className="storefront">
+        <div className="storefront-intro">
+          <h1>Shop TechMania</h1>
+          <p>Browse computer accessories, networking, audio and storage.</p>
+        </div>
+        {catalogStatus === 'loading' && <p role="status">Loading products…</p>}
+        {catalogStatus === 'error' && <p role="alert">The catalog couldn’t load. Refresh to try again.</p>}
+        {catalogStatus === 'ready' && filteredProducts.length === 0 && <p>No matching products.</p>}
+        <div className="storefront-grid">
+          {filteredProducts.map(product => (
+            <article className="storefront-card" key={product._id}>
+              <ProductImage product={product} />
+              <div className="storefront-details">
+                <h2><button type="button" onClick={() => setSelected(product)}>{product.name}</button></h2>
+                <p>{product.description}</p>
+                <strong>{formatPrice(product.price)}</strong>
+                {purchaseAction(product)}
+              </div>
+            </article>
           ))}
-        </Grid>
-      </Box>
-
-      {selectedProduct && (
-        <Modal open={true} onClose={handleClose}>
-          <Box
-            sx={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              width: 400,
-              bgcolor: 'background.paper',
-              border: '2px solid #000',
-              boxShadow: 24,
-              p: 4,
-            }}
-          >
-            <Typography variant="h4" component="h2" gutterBottom>
-              {selectedProduct.name}
-            </Typography>
-            <img src={selectedProduct.image} alt={selectedProduct.name} style={{ width: '100%', marginBottom: '16px' }} />
-            <Typography variant="body1">{selectedProduct.description}</Typography>
-            <Typography variant="h6" sx={{ mt: 2 }}>
-              Price: ৳{selectedProduct.price}
-            </Typography>
-            <Button
-              variant="contained"
-              color={isInCart(selectedProduct._id) ? 'error' : 'primary'}
-              sx={{
-                mt: 2,
-                position: 'relative',
-                backgroundColor: isInCart(selectedProduct._id) ? '#ff4d4d' : 'primary.main',
-                '&:hover': {
-                  backgroundColor: isInCart(selectedProduct._id) ? '#ff1a1a' : 'transparent',
-                  boxShadow: '0 0 10px 4px #39ff14',
-                  border: '1px solid #39ff14',
-                },
-                border: '1px solid transparent',
-              }}
-              onClick={() => {
-                if (isInCart(selectedProduct._id)) {
-                  handleRemoveFromCart(selectedProduct._id);
-                } else {
-                  handleAddToCart(selectedProduct);
-                }
-                handleClose();
-              }}
-            >
-              {isInCart(selectedProduct._id) ? 'Remove from Cart' : 'Add to Cart'}
-            </Button>
-          </Box>
-        </Modal>
-      )}
-
-      <Snackbar
-        open={snackbarOpen}
-        autoHideDuration={3000}
-        onClose={handleSnackbarClose}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      >
-        <Alert onClose={handleSnackbarClose} severity="success" sx={{ width: '100%' }}>
-          Product added to cart!
-        </Alert>
-      </Snackbar>
+        </div>
+      </section>
+      <Dialog open={Boolean(selected)} onClose={() => setSelected(null)} fullWidth maxWidth="xs">
+        {selected && <>
+          <DialogTitle>{selected.name}</DialogTitle>
+          <DialogContent>
+            <ProductImage key={selected._id} product={selected} />
+            <p>{selected.description}</p>
+            <strong>{formatPrice(selected.price)}</strong>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setSelected(null)}>Close</Button>
+            {purchaseAction(selected)}
+          </DialogActions>
+        </>}
+      </Dialog>
     </Layout>
   );
-};
-
-export default Homepage;
+}

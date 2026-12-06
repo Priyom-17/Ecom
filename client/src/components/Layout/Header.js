@@ -49,7 +49,7 @@ const Header = ({ onSearch }) => {
 
   return (
     <AppBar position="static" sx={{ backgroundColor: '#041321' }}>
-      <Toolbar>
+      <Toolbar sx={{ flexWrap: 'wrap', gap: 1, py: 0.75 }}>
         <IconButton edge="start" color="inherit" aria-label="menu" onClick={handleMenuOpen}>
           <MenuIcon />
         </IconButton>
@@ -89,16 +89,10 @@ const Header = ({ onSearch }) => {
           </NavLink>
         </Typography>
 
-        {/* Centered "Welcome to TechMania!" quote */}
-        <Box sx={{ flexGrow: 1, display: 'flex', justifyContent: 'center' }}>
-          <Typography variant="h6" component="div" sx={{ textAlign: 'center', fontSize: '2.5rem', color: 'pink' }}>
-            Welcome to TechMania!
-          </Typography>
-        </Box>
-
         <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <InputBase
-            placeholder="Search…"
+            placeholder="Search products…"
+            inputProps={{ 'aria-label': 'Search products' }}
             value={searchTerm}
             onChange={handleSearchChange}
             sx={{ color: 'inherit', paddingLeft: 2, paddingRight: 2 }}

@@ -22,7 +22,8 @@ import axios from 'axios';
 function App() {
   const [cart, setCart] = useState([]);
   const [orders, setOrders] = useState([]); // State to keep track of confirmed orders
-  const [products, setProducts] = useState([]); // All products fetched from the backend
+  const [products, setProducts] = useState([]);
+  const [catalogStatus, setCatalogStatus] = useState('loading'); // All products fetched from the backend
   const [filteredProducts, setFilteredProducts] = useState([]); // Filtered products based on search
   const [searchTerm, setSearchTerm] = useState(''); // State for search term
 
@@ -43,9 +44,10 @@ function App() {
       try {
         const response = await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/products/productData`);
         setProducts(response.data);
+        setCatalogStatus('ready');
         setFilteredProducts(response.data); // Initially set filtered products to all products
       } catch (error) {
-        console.error('Error fetching products:', error);
+        setCatalogStatus('error');
       }
     };
 
@@ -56,7 +58,7 @@ function App() {
   useEffect(() => {
     if (searchTerm) {
       const filtered = products.filter((product) =>
-        product.name.toLowerCase().startsWith(searchTerm.toLowerCase()) // Filter by initial letters
+        product.name.toLowerCase().includes(searchTerm.trim().toLowerCase()) // Filter by initial letters
       );
       setFilteredProducts(filtered);
     } else {
@@ -75,7 +77,7 @@ function App() {
       <Routes>
         <Route
           path="/"
-          element={<Homepage addToCart={addToCart} filteredProducts={filteredProducts} />} /> {/* Pass filtered products */}
+          element={<Homepage addToCart={addToCart} filteredProducts={filteredProducts} catalogStatus={catalogStatus} />} /> {/* Pass filtered products */}
         <Route
           path="/dashboard"
           element={<Dashboard /> }

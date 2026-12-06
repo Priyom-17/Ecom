@@ -10,6 +10,8 @@ export default function ManageStore() {
   const [auth] = useAuth();
   const token = auth.token?.accestoken;
   const [orders, setOrders] = useState([]);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderStatus, setOrderStatus] = useState('');
   const [products, setProducts] = useState([]);
   const [product, setProduct] = useState(blank);
   const [authorized, setAuthorized] = useState(false);
@@ -50,6 +52,12 @@ export default function ManageStore() {
     }
   }
 
+  const query = orderSearch.trim().toLowerCase();
+  const matchingOrders = orders.filter(order =>
+    (!orderStatus || (order.status || 'pending') === orderStatus) &&
+    [order._id, order.userId?.name, order.userId?.email, order.delivery?.phone]
+      .some(value => value?.toLowerCase().includes(query)));
+
   if (!token) return <main className="container py-4"><a href="/login">Sign in to manage the store</a></main>;
   return (
     <main className="container py-4">
@@ -87,8 +95,21 @@ export default function ManageStore() {
           {item.archived && <span>Archived</span>}
         </li>)}</ul>
         <h2>Recent orders</h2>
-        {orders.length === 0 && <p>No orders yet.</p>}
-        {orders.map(order => {
+        <div className="d-flex flex-wrap gap-3 mb-3">
+          <label>Search by order ID, name, email or phone
+            <input className="form-control" type="search" value={orderSearch}
+              onChange={event => setOrderSearch(event.target.value)} />
+          </label>
+          <label>Status
+            <select className="form-select" value={orderStatus} onChange={event => setOrderStatus(event.target.value)}>
+              <option value="">All statuses</option>
+              {['pending', 'processing', 'shipped', 'delivered'].map(status =>
+                <option key={status} value={status}>{status}</option>)}
+            </select>
+          </label>
+        </div>
+        {matchingOrders.length === 0 && <p>No matching orders.</p>}
+        {matchingOrders.map(order => {
           const status = order.status || 'pending';
           return <article key={order._id} className="border rounded p-3 mb-3">
             <h3 className="h5">Order {order._id}</h3>

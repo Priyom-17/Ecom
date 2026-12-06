@@ -1,6 +1,6 @@
 # TechMania · Ecom
 
-Preview: https://ecom-preview.onrender.com  
+Preview: https://ecom-preview.onrender.com
 Store management: https://ecom-preview.onrender.com/manage
 
 ## Deploy and operate the preview
