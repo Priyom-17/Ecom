@@ -51,6 +51,7 @@ const Orders = () => {
                 <h3 className="order-id">Order ID: {order._id}</h3>
                 <p className="order-date">Ordered on: {new Date(order.createdAt).toLocaleString()}</p>
                 <h4 className="order-total">Total: ৳{order.total.toFixed(2)}</h4>
+                {order.trackingNumber && <p>Tracking number: {order.trackingNumber}</p>}
                 <p>Order status: {order.status || "pending"}</p>
                 {order.delivery?.address && <p>Delivery: {order.delivery.address} · ৳{order.delivery.fee}</p>}
                 <div className="order-items">

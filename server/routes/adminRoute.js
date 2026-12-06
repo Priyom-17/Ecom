@@ -43,7 +43,14 @@ router.post('/orders/:id/cancel', async (req, res, next) => {
 });
 
 router.patch('/orders/:id', async (req, res, next) => {
-  const { status } = req.body;
+  const { status, trackingNumber } = req.body || {};
+  const shipment = {};
+  if (status === 'shipped' && trackingNumber !== undefined) {
+    if (typeof trackingNumber !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9 -]{0,79}$/.test(trackingNumber.trim())) {
+      return res.status(400).json({ message: 'Enter a valid tracking number.' });
+    }
+    shipment.trackingNumber = trackingNumber.trim();
+  }
   const previous = { processing: 'pending', shipped: 'processing', delivered: 'shipped' };
   if (!mongoose.isObjectIdOrHexString(req.params.id) ||
       !Object.hasOwn(previous, status)) {
@@ -55,7 +62,7 @@ router.patch('/orders/:id', async (req, res, next) => {
     : { status: current };
   try {
     const order = await Order.findOneAndUpdate(
-      { _id: req.params.id, ...condition }, { status }, { new: true },
+      { _id: req.params.id, ...condition }, { status, ...shipment }, { new: true },
     );
     if (!order) return res.status(409).json({ message: 'Order changed. Reload and try again.' });
     res.json(order);

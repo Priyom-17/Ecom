@@ -16,6 +16,7 @@ const orderSchema = new mongoose.Schema(
       },
     ],
     status: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
+    trackingNumber: String,
     checkoutKey: String,
     paymentMethod: { type: String, enum: ['cod'], default: 'cod' },
     delivery: {

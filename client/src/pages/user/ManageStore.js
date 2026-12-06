@@ -10,6 +10,7 @@ export default function ManageStore() {
   const [auth] = useAuth();
   const token = auth.token?.accestoken;
   const [orders, setOrders] = useState([]);
+  const [tracking, setTracking] = useState({});
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatus, setOrderStatus] = useState('');
   const [products, setProducts] = useState([]);
@@ -131,8 +132,15 @@ export default function ManageStore() {
                   if (window.confirm('Cancel this order?')) update('post', `orders/${order._id}/cancel`);
                 }}>Cancel order</button>
             )}
+            {order.trackingNumber && <p>Tracking number: {order.trackingNumber}</p>}
+            {status === 'processing' && (
+              <label className="d-block mb-2">Tracking number (optional)
+                <input className="form-control" maxLength={80} value={tracking[order._id] || ''}
+                  onChange={event => setTracking({ ...tracking, [order._id]: event.target.value })} />
+              </label>
+            )}
             {nextStatus[status] && <button type="button" disabled={busy} className="btn btn-outline-primary"
-              onClick={() => update('patch', `orders/${order._id}`, { status: nextStatus[status] })}>
+              onClick={() => update('patch', `orders/${order._id}`, { status: nextStatus[status], trackingNumber: status === 'processing' ? tracking[order._id]?.trim() || undefined : undefined })}>
               Mark as {nextStatus[status]}
             </button>}
           </article>;
