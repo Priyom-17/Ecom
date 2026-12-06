@@ -22,7 +22,15 @@ const formatPrice = price => `৳${Number(price).toLocaleString('en-BD')}`;
 export default function Homepage({ filteredProducts, catalogStatus }) {
   const [sort, setSort] = useState('featured');
   const [availableOnly, setAvailableOnly] = useState(false);
-  const products = filteredProducts.filter(product => !availableOnly || product.stock !== 0);
+  const [priceLimit, setPriceLimit] = useState('');
+  const products = filteredProducts.filter(product =>
+    (!availableOnly || product.stock !== 0) &&
+    (priceLimit === '' || product.price <= Number(priceLimit)));
+  function resetFilters() {
+    setAvailableOnly(false);
+    setPriceLimit('');
+    setSort('featured');
+  }
   if (sort === 'low') products.sort((a, b) => a.price - b.price);
   if (sort === 'high') products.sort((a, b) => b.price - a.price);
   if (sort === 'name') products.sort((a, b) => a.name.localeCompare(b.name));
@@ -51,6 +59,13 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
           <div className="storefront-intro bg-white text-dark py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{products.length} {products.length === 1 ? 'product' : 'products'}</span>
             <label><input type="checkbox" checked={availableOnly} onChange={event => setAvailableOnly(event.target.checked)} /> Hide sold-out products</label>
+            <label className="d-flex align-items-center gap-2">
+              Max price (৳)
+              <input className="form-control w-auto" type="number" min="0" value={priceLimit}
+                onChange={event => setPriceLimit(event.target.value)} />
+            </label>
+            {(availableOnly || priceLimit !== '' || sort !== 'featured') &&
+              <button className="btn btn-outline-secondary" type="button" onClick={resetFilters}>Reset filters</button>}
             <label className="d-flex align-items-center gap-2">
               Sort by
               <select className="form-select w-auto" value={sort} onChange={event => setSort(event.target.value)}>
