@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Layout from '../components/Layout/Layout';
 import { useAuth } from '../context/auth';
 import axios from 'axios';
@@ -7,31 +8,41 @@ import './Orders.css';
 const Orders = () => {
   const [orders, setOrders] = useState([]);
   const [auth] = useAuth();
+  const token = auth.token?.accestoken;
+  const [loadedToken, setLoadedToken] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const fetchOrders = async () => {
-      if (!auth.user) return; // Do not fetch if user is not logged in
-
-      try {
-        const response = await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/auth/orders`, {
-          headers: {
-            'Authorization': `Bearer ${auth.token.accestoken}`,
-          },
-        });
-        setOrders(response.data);
-      } catch (error) {
-        console.error('Error fetching orders:', error);
-      }
-    };
-
-    fetchOrders();
-  }, [auth]);
+    if (!token) return;
+    const controller = new AbortController();
+    setLoadedToken(null);
+    setFailed(false);
+    axios.get(`${process.env.REACT_APP_API || ''}/api/v1/auth/orders`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      setOrders(data);
+      setLoadedToken(token);
+    }).catch(() => {
+      if (controller.signal.aborted) return;
+      setFailed(true);
+      setLoadedToken(token);
+    });
+    return () => controller.abort();
+  }, [token]);
 
   return (
     <Layout title="My Orders">
       <div className="orders-container">
         <h2 className="orders-title">My Orders</h2>
-        {orders.length === 0 ? (
+        {!token ? (
+          <p><Link to="/login">Sign in</Link> to see your orders.</p>
+        ) : loadedToken !== token ? (
+          <p role="status">Loading your orders…</p>
+        ) : failed ? (
+          <p role="alert">Orders couldn’t load. Refresh the page or sign in again.</p>
+        ) : orders.length === 0 ? (
           <p className="orders-empty">You have no orders.</p>
         ) : (
           <div className="orders-list">

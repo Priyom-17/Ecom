@@ -21,7 +21,8 @@ const formatPrice = price => `৳${Number(price).toLocaleString('en-BD')}`;
 
 export default function Homepage({ filteredProducts, catalogStatus }) {
   const [sort, setSort] = useState('featured');
-  const products = [...filteredProducts];
+  const [availableOnly, setAvailableOnly] = useState(false);
+  const products = filteredProducts.filter(product => !availableOnly || product.stock !== 0);
   if (sort === 'low') products.sort((a, b) => a.price - b.price);
   if (sort === 'high') products.sort((a, b) => b.price - a.price);
   if (sort === 'name') products.sort((a, b) => a.name.localeCompare(b.name));
@@ -45,10 +46,11 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
         </div>
         {catalogStatus === 'loading' && <p role="status">Loading products…</p>}
         {catalogStatus === 'error' && <p role="alert">The catalog couldn’t load. Refresh to try again.</p>}
-        {catalogStatus === 'ready' && filteredProducts.length === 0 && <p>No matching products.</p>}
-        {catalogStatus === 'ready' && products.length > 0 && (
+        {catalogStatus === 'ready' && products.length === 0 && <p>No matching products.</p>}
+        {catalogStatus === 'ready' && filteredProducts.length > 0 && (
           <div className="storefront-intro bg-white text-dark py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
             <span>{products.length} {products.length === 1 ? 'product' : 'products'}</span>
+            <label><input type="checkbox" checked={availableOnly} onChange={event => setAvailableOnly(event.target.checked)} /> Hide sold-out products</label>
             <label className="d-flex align-items-center gap-2">
               Sort by
               <select className="form-select w-auto" value={sort} onChange={event => setSort(event.target.value)}>
@@ -68,6 +70,7 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
                 <h2><button type="button" onClick={() => setSelected(product)}>{product.name}</button></h2>
                 <p>{product.description}</p>
                 <strong>{formatPrice(product.price)}</strong>
+                {product.stock > 0 && <small>{product.stock} in stock</small>}
                 {purchaseAction(product)}
               </div>
             </article>
