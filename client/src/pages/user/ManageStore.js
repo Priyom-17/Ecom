@@ -58,13 +58,13 @@ export default function ManageStore() {
     [order._id, order.userId?.name, order.userId?.email, order.delivery?.phone]
       .some(value => value?.toLowerCase().includes(query)));
 
-  if (!token) return <main className="container py-4"><a href="/login">Sign in to manage the store</a></main>;
+  if (!token) return <main className="container py-4 px-3 px-md-4 my-3 rounded bg-light text-dark"><a href="/login">Sign in to manage the store</a></main>;
   return (
-    <main className="container py-4">
+    <main className="container py-4 px-3 px-md-4 my-3 rounded bg-light text-dark">
       <h1>Manage store</h1>
       {message && <p role="status">{message}</p>}
       {authorized && <>
-        <h2>Products</h2>
+        <h2 className="text-dark text-start mt-4">Products</h2>
         <form className="mb-4" onSubmit={async event => {
           event.preventDefault();
           const saved = await update(product._id ? 'put' : 'post',
@@ -98,7 +98,7 @@ export default function ManageStore() {
           </button>
           {item.archived && <span>Archived</span>}
         </li>)}</ul>
-        <h2>Recent orders</h2>
+        <h2 className="text-dark text-start mt-4">Recent orders</h2>
         <div className="d-flex flex-wrap gap-3 mb-3">
           <label>Search by order ID, name, email or phone
             <input className="form-control" type="search" value={orderSearch}
