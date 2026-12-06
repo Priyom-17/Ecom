@@ -1,0 +1,100 @@
+:root {
+  --tm-ink: #152540;
+  --tm-muted: #49617e;
+  --tm-navy: #101f38;
+  --tm-blue: #2253c4;
+  --tm-canvas: #edf2fa;
+  --tm-line: #d3dfef;
+  --tm-radius: 16px;
+}
+body #root {
+  min-height: 100vh;
+  background: var(--tm-canvas);
+  color: var(--tm-ink);
+  font-family: Inter, system-ui, sans-serif;
+}
+#root > header.MuiAppBar-root {
+  background: var(--tm-navy);
+  box-shadow: 0 3px 14px #101f382b;
+}
+#root > header .MuiToolbar-root {
+  max-width: 78rem;
+  width: 100%;
+  margin: auto;
+}
+#root > header a { text-decoration: none; }
+#root > header .MuiInputBase-root {
+  border: 1px solid #526889;
+  border-radius: 9px;
+  background: #1c3150;
+}
+#root > header input::placeholder { color: #e4edff; opacity: 1; }
+#root .storefront { background: var(--tm-canvas); }
+#root .storefront-intro:first-child {
+  background: radial-gradient(ellipse at 92% 0%, #2e5fc5, transparent 65%), var(--tm-navy);
+  padding: clamp(1.6rem, 6vw, 4.4rem);
+}
+#root .storefront-intro h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 750;
+  letter-spacing: -.04em;
+}
+#root .storefront-card {
+  border: 1px solid var(--tm-line);
+  border-radius: var(--tm-radius);
+  box-shadow: 0 8px 24px #172b5010;
+}
+#root .storefront-details strong { color: var(--tm-blue); font-size: 1.25rem; }
+#root .storefront-details button.MuiButton-root,
+#root .storefront-details a.MuiButton-root { border-radius: 8px; }
+#root :is(.cart-container, .orders-container, .policy-container, main.container) {
+  width: min(72rem, calc(100% - 2rem));
+  margin: 1.5rem auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--tm-ink);
+  background: #fff;
+  border: 1px solid var(--tm-line);
+  border-radius: var(--tm-radius);
+}
+#root :is(.cart-container, .orders-container, .policy-container, main.container, .register) :is(h1,h2,h3,h4,legend,label,p,li) {
+  color: var(--tm-ink);
+}
+#root :is(.cart-item, .cart-total, .order-card, main.container article) {
+  background: #f5f8fd;
+  color: var(--tm-ink);
+  border: 1px solid var(--tm-line);
+  border-radius: 12px;
+}
+#root .cart-total { padding: 1rem; }
+#root .register {
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+  background: var(--tm-canvas);
+}
+#root .register form {
+  width: min(100%, 27rem);
+  padding: clamp(1rem, 4vw, 2rem);
+  background: #fff;
+  color: var(--tm-ink);
+  border: 1px solid var(--tm-line);
+  border-radius: var(--tm-radius);
+  box-shadow: 0 16px 40px #172b5012;
+}
+#root .form-control, #root .form-select { border-color: #aabdd8; }
+#root .btn-primary, #root .confirm-order-button { background-color: var(--tm-blue); color: #fff; }
+#root :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid #527fe4;
+  outline-offset: 3px;
+}
+#root .bg-dark.text-light { background-color: var(--tm-navy) !important; }
+#root .footer-link { color: #e5efff; }
+@media (max-width: 600px) {
+  #root > header .MuiToolbar-root { padding: .65rem; }
+  #root :is(.cart-container, .orders-container, .policy-container, main.container) {
+    width: calc(100% - 1rem);
+    margin-block: .75rem;
+  }
+  #root .cart-item { min-width: 0; }
+  #root .order-id { overflow-wrap: anywhere; }
+}
