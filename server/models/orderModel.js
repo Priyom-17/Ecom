@@ -15,6 +15,14 @@ const orderSchema = new mongoose.Schema(
       },
     ],
     status: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered'], default: 'pending' },
+    checkoutKey: String,
+    paymentMethod: { type: String, enum: ['cod'], default: 'cod' },
+    delivery: {
+      zone: String,
+      address: String,
+      phone: String,
+      fee: Number,
+    },
     total: {
       type: Number,
       required: true,
@@ -22,5 +30,10 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+orderSchema.index({ userId: 1, checkoutKey: 1 }, {
+  unique: true,
+  partialFilterExpression: { checkoutKey: { $type: 'string' } },
+});
 
 export default mongoose.model('order', orderSchema);

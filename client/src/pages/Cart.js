@@ -15,12 +15,18 @@ const Cart = () => {
   const [pending, setPending] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
 
+  const [zone, setZone] = useState('dhaka');
+  const [address, setAddress] = useState('');
+  const [phone, setPhone] = useState('');
+  const fee = zone === 'dhaka' ? 60 : 120;
+
   const totalPrice = cartItems.reduce((acc, item) => {
     const itemPrice = typeof item.price === 'string' ? parseFloat(item.price.replace(/[^0-9.-]+/g, '')) : item.price;
     return acc + (itemPrice || 0) * item.quantity;
   }, 0);
 
-  const handleConfirmOrder = async () => {
+  const handleConfirmOrder = async event => {
+    event.preventDefault();
     if (submitting.current || !cartItems.length) return;
     if (!auth.user || !auth.token?.accestoken) {
       navigate('/login');
@@ -35,12 +41,16 @@ const Cart = () => {
       quantity: item.quantity,
     }));
 
+    const checkoutStorageKey = 'ecom.pendingCheckout';
+    const checkoutKey = sessionStorage.getItem(checkoutStorageKey) || crypto.randomUUID();
+    sessionStorage.setItem(checkoutStorageKey, checkoutKey);
     try {
       await axios.post(
         `${process.env.REACT_APP_API || ''}/api/v1/auth/confirm-order`,
-        { order: { items } },
+        { order: { items }, checkoutKey, paymentMethod: 'cod', delivery: { zone, address, phone } },
         { headers: { Authorization: `Bearer ${auth.token.accestoken}` } },
       );
+      sessionStorage.removeItem(checkoutStorageKey);
       clearCart();
       navigate('/orders');
     } catch (error) {
@@ -48,6 +58,7 @@ const Cart = () => {
         navigate('/login');
         return;
       }
+      if ([400, 409].includes(error.response?.status)) sessionStorage.removeItem(checkoutStorageKey);
       setCheckoutError(error.response?.data?.message ||
         'Could not verify checkout. Check My Orders before trying again.');
     } finally {
@@ -87,13 +98,33 @@ const Cart = () => {
         <p className="empty-cart-message">Your cart is empty.</p>
       )}
       {cartItems.length > 0 && (
-        <div className="cart-total">
-          <h3>Total Price: ৳{totalPrice.toFixed(2)}</h3>
-          <button className="confirm-order-button" disabled={pending} onClick={handleConfirmOrder}>
+        <form className="cart-total" onSubmit={handleConfirmOrder}>
+          <fieldset disabled={pending}>
+            <legend>Delivery details</legend>
+            <label className="d-block">Delivery area
+              <select className="form-select" value={zone} onChange={event => setZone(event.target.value)}>
+                <option value="dhaka">Dhaka city · ৳60</option>
+                <option value="nationwide">Outside Dhaka city · ৳120</option>
+              </select>
+            </label>
+            <label className="d-block">Delivery address
+              <textarea className="form-control" required minLength={10} maxLength={300} value={address}
+                placeholder="House, road, area, district"
+                onChange={event => setAddress(event.target.value)} />
+            </label>
+            <label className="d-block">Mobile number
+              <input className="form-control" required type="tel" pattern="01[3-9][0-9]{8}"
+                value={phone} onChange={event => setPhone(event.target.value)} />
+            </label>
+          </fieldset>
+          <p>Preview checkout · Cash on delivery · Preview orders do not ship.</p>
+          <p>Delivery fee: ৳{fee}</p>
+          <h3>Total Price: ৳{(totalPrice + fee).toFixed(2)}</h3>
+          <button className="confirm-order-button" disabled={pending} type="submit">
             {pending ? 'Placing order…' : 'Confirm Order'}
           </button>
           {checkoutError && <p role="alert">{checkoutError}</p>}
-        </div>
+        </form>
       )}
     </div>
   );

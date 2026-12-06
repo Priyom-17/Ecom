@@ -40,16 +40,18 @@ const Orders = () => {
                 <h3 className="order-id">Order ID: {order._id}</h3>
                 <p className="order-date">Ordered on: {new Date(order.createdAt).toLocaleString()}</p>
                 <h4 className="order-total">Total: ৳{order.total.toFixed(2)}</h4>
+                <p>Order status: {order.status || "pending"}</p>
+                {order.delivery?.address && <p>Delivery: {order.delivery.address} · ৳{order.delivery.fee}</p>}
                 <div className="order-items">
                   {order.items.map((item, index) => (
                     <div key={index} className="order-item">
-                      <img 
-                        src={item.productId.image} // Access image from productId
-                        alt={item.productId.name} // Access name from productId
-                        className="order-item-image" 
+                      <img
+                        src={item.productId?.image} // Access image from productId
+                        alt={item.productId?.name || "Product"} // Access name from productId
+                        className="order-item-image"
                       />
                       <div className="order-item-details">
-                        <h4 className="order-item-name">{item.productId.name}</h4> 
+                        <h4 className="order-item-name">{item.productId?.name || "Product"}</h4>
                         <p className="order-item-price">৳{item.price}</p>
                         <p className="order-item-quantity">Quantity: {item.quantity}</p>
                       </div>

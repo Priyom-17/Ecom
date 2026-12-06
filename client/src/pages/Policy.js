@@ -9,6 +9,18 @@ const Policy = () => {
         <h1 className="policy-title">Privacy Policy</h1>
 
         <section className="policy-section">
+          <h2>Delivery and returns</h2>
+          <p>Preview rates are ৳60 within Dhaka city and ৳120 elsewhere in Bangladesh.
+            For a live order, delivery coverage and timing depend on the courier and the destination.</p>
+          <p>Proposed returns process for the live store: report damaged, defective or incorrect items
+            within seven days with the order ID, packaging and photos. The store reviews the claim and
+            arranges replacement or refund for approved returns. Manufacturer warranties apply where
+            stated on the product listing.</p>
+          <p>TechMania is currently a preview. Catalog prices are illustrative, and preview orders
+            do not ship.</p>
+        </section>
+
+        <section className="policy-section">
           <h2>Introduction</h2>
           <p>
             Welcome to our Privacy Policy page. Your privacy is critically important to us. This
@@ -59,8 +71,7 @@ const Policy = () => {
             If you have any questions about this Privacy Policy, please contact us:
           </p>
           <ul>
-            <li>Email: priyom85@gmail.com</li>
-            <li>Phone:  01831456807</li>
+            <li>Preview contact: support@techmania.example</li>
           </ul>
         </section>
       </div>

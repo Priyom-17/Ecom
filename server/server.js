@@ -1,6 +1,7 @@
 // server.js
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import Order from './models/orderModel.js';
 import mongoose from 'mongoose';
 import express from 'express';
 import dotenv from 'dotenv';
@@ -13,6 +14,7 @@ import cors from 'cors';
 import displayData from './routes/displayData.js';
 dotenv.config();
 await connectDB();
+await Order.createIndexes();
 await seedPreviewCatalog();
 const app = express();
 if (process.env.CLIENT_ORIGIN) app.use(cors({ origin: process.env.CLIENT_ORIGIN }));

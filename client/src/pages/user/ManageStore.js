@@ -93,7 +93,11 @@ export default function ManageStore() {
           return <article key={order._id} className="border rounded p-3 mb-3">
             <h3 className="h5">Order {order._id}</h3>
             <p>{order.userId?.name} · {order.userId?.email} · {order.userId?.phone}</p>
-            {order.userId?.address && <p>{order.userId.address}</p>}
+            {(order.delivery?.address || order.userId?.address) && (
+              <p>{order.delivery?.address || order.userId.address}
+                {order.delivery?.phone && <> · {order.delivery.phone}</>}
+              </p>
+            )}
             <ul>{order.items.map(item => <li key={item._id}>{item.productId?.name || 'Product'} × {item.quantity}</li>)}</ul>
             <p>৳{order.total} · {status}</p>
             {nextStatus[status] && <button type="button" disabled={busy} className="btn btn-outline-primary"

@@ -73,6 +73,23 @@ router.get('/product-stats', async (req, res) => {
 
 
 router.post("/confirm-order", requireSignIn, async (req, res) => {
+    const { checkoutKey, delivery, paymentMethod } = req.body || {};
+    const fees = { dhaka: 60, nationwide: 120 };
+    if (paymentMethod !== 'cod') {
+        return res.status(400).json({ message: 'Choose cash on delivery. Online payment is not active.' });
+    }
+    if (typeof checkoutKey !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutKey) ||
+        !Object.hasOwn(fees, delivery?.zone) ||
+        typeof delivery.address !== 'string' || delivery.address.trim().length < 10 ||
+        delivery.address.length > 300 || typeof delivery.phone !== 'string' ||
+        !/^01[3-9][0-9]{8}$/.test(delivery.phone)) {
+        return res.status(400).json({ message: 'Enter a valid Bangladesh mobile number and full delivery address.' });
+    }
+    const shipping = {
+        zone: delivery.zone, address: delivery.address.trim(),
+        phone: delivery.phone, fee: fees[delivery.zone],
+    };
+    const identity = { userId: req.user._id, checkoutKey };
     const requested = req.body?.order?.items;
     if (!Array.isArray(requested) || requested.length < 1 || requested.length > 100) {
         return res.status(400).json({ message: "Add between 1 and 100 products to your cart." });
@@ -92,6 +109,9 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
     }
 
     try {
+        const existing = await Order.findOne(identity);
+        if (existing) return res.json({ message: 'Order already confirmed.', order: existing });
+
         const [customer, products] = await Promise.all([
             User.findById(req.user._id).select("name email phone"),
             Product.find({ _id: { $in: [...quantities.keys()] }, archived: { $ne: true } }).select("name image price"),
@@ -110,8 +130,8 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
             price: Math.round(product.price * 100) / 100,
         }));
         const total = items.reduce((sum, item) =>
-            sum + Math.round(item.price * 100) * item.quantity, 0) / 100;
-        const order = await Order.create({ userId: customer._id, items, total });
+            sum + Math.round(item.price * 100) * item.quantity, 0) / 100 + shipping.fee;
+        const order = await Order.create({ ...identity, items, total, delivery: shipping, paymentMethod });
         const productById = new Map(products.map(product => [String(product._id), product]));
         const receipt = {
             ...order.toObject(),
@@ -135,6 +155,10 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         }
         return res.status(201).json({ message: "Order confirmed.", order: receipt });
     } catch (error) {
+        if (error.code === 11000) {
+            const existing = await Order.findOne(identity).catch(() => null);
+            if (existing) return res.json({ message: 'Order already confirmed.', order: existing });
+        }
         console.error("Order creation failed:", error.name);
         return res.status(500).json({ message: "Error confirming order." });
     }

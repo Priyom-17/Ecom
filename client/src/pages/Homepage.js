@@ -44,7 +44,7 @@ const Homepage = ({ filteredProducts }) => {
                 <CardMedia
                   component="img"
                   height="200"
-                  image={product.image}
+                  image={product.image || undefined}
                   alt={product.name}
                   sx={{ objectFit: 'contain' }}
                 />
@@ -53,7 +53,7 @@ const Homepage = ({ filteredProducts }) => {
                     {product.name}
                   </Typography>
                   <Typography variant="body2" sx={{ color: 'grey.400' }}>
-                    {product.description.substring(0, 50)}...
+                    {product.description}
                   </Typography>
                   <Typography variant="h6" sx={{ color: 'white' }}>
                     ৳{product.price}
