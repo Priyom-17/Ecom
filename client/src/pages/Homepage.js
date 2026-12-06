@@ -25,6 +25,7 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
   const inCart = product => cartItems.some(item => item._id === product._id);
 
   function purchaseAction(product) {
+    if (product.stock === 0) return <Button disabled>Out of stock</Button>;
     return inCart(product)
       ? <Button component={Link} to="/cart" variant="outlined">View cart</Button>
       : <Button variant="contained" onClick={() => addToCart(product)}>Add to cart</Button>;

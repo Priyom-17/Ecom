@@ -6,6 +6,7 @@ const productSchema = new mongoose.Schema({
     description:{type:String,required:true},
     price: { type: Number, required: true },
     image: { type: String },
+    stock: { type: Number, min: 0 },
     archived: { type: Boolean, default: false },
 });
 

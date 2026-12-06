@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useAuth } from '../../context/auth';
 
 const api = `${process.env.REACT_APP_API || ''}/api/v1`;
-const blank = { name: '', description: '', price: '', image: '' };
+const blank = { name: '', description: '', price: '', image: '', stock: '' };
 const nextStatus = { pending: 'processing', processing: 'shipped', shipped: 'delivered' };
 
 export default function ManageStore() {
@@ -69,7 +69,7 @@ export default function ManageStore() {
           event.preventDefault();
           const saved = await update(product._id ? 'put' : 'post',
             product._id ? `products/${product._id}` : 'products',
-            { ...product, price: Number(product.price) });
+            { ...product, price: Number(product.price), stock: product.stock === '' || product.stock == null ? undefined : Number(product.stock) });
           if (saved) setProduct(blank);
         }}>
           <fieldset disabled={busy}>
@@ -80,13 +80,17 @@ export default function ManageStore() {
               onChange={event => setProduct({ ...product, description: event.target.value })} /></label>
             <label className="d-block">Price (৳)<input className="form-control" required type="number" min="0" max="10000000" step="0.01" value={product.price}
               onChange={event => setProduct({ ...product, price: event.target.value })} /></label>
+            <label className="d-block">Stock quantity
+              <input className="form-control" type="number" min="0" step="1" value={product.stock ?? ''}
+                onChange={event => setProduct({ ...product, stock: event.target.value })} />
+            </label>
             <label className="d-block">Image URL<input className="form-control" type="url" value={product.image || ''}
               onChange={event => setProduct({ ...product, image: event.target.value })} /></label>
             <button className="btn btn-primary mt-2">Save product</button>
             {product._id && <button type="button" className="btn btn-link" onClick={() => setProduct(blank)}>Cancel edit</button>}
           </fieldset>
         </form>
-        <ul>{products.map(item => <li key={item._id}>{item.name} · ৳{item.price}{' '}
+        <ul>{products.map(item => <li key={item._id}>{item.name} · ৳{item.price} · {item.stock == null ? "Stock untracked" : `${item.stock} in stock`}{' '}
           <button type="button" className="btn btn-link" disabled={busy} onClick={() => setProduct(item)}>Edit</button>
           <button type="button" className="btn btn-link" disabled={busy}
             onClick={() => update('patch', `products/${item._id}`, { archived: !item.archived })}>

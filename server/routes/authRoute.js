@@ -131,7 +131,24 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         }));
         const total = items.reduce((sum, item) =>
             sum + Math.round(item.price * 100) * item.quantity, 0) / 100 + shipping.fee;
-        const order = await Order.create({ ...identity, items, total, delivery: shipping, paymentMethod });
+        const order = await mongoose.connection.transaction(async session => {
+            for (const item of items) {
+                const product = await Product.findOneAndUpdate(
+                    { _id: item.productId, archived: { $ne: true }, stock: { $gte: item.quantity } },
+                    { $inc: { stock: -item.quantity } }, { session },
+                );
+                if (!product) {
+                    const untracked = await Product.exists({
+                        _id: item.productId, archived: { $ne: true }, stock: { $exists: false },
+                    }).session(session);
+                    if (!untracked) throw Object.assign(new Error('Unavailable stock'), { status: 409 });
+                }
+            }
+            const [saved] = await Order.create(
+                [{ ...identity, items, total, delivery: shipping, paymentMethod }], { session },
+            );
+            return saved;
+        });
         const productById = new Map(products.map(product => [String(product._id), product]));
         const receipt = {
             ...order.toObject(),
@@ -155,9 +172,12 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         }
         return res.status(201).json({ message: "Order confirmed.", order: receipt });
     } catch (error) {
-        if (error.code === 11000) {
+        if (error.code === 11000 || error.status === 409) {
             const existing = await Order.findOne(identity).catch(() => null);
             if (existing) return res.json({ message: 'Order already confirmed.', order: existing });
+        }
+        if (error.status === 409) {
+            return res.status(409).json({ message: 'One or more products no longer have enough stock.' });
         }
         console.error("Order creation failed:", error.name);
         return res.status(500).json({ message: "Error confirming order." });

@@ -41,16 +41,18 @@ router.patch('/orders/:id', async (req, res, next) => {
 });
 
 async function saveProduct(req, res, next) {
-  const { name, description, price, image = '' } = req.body;
+  const { name, description, price, stock, image = '' } = req.body;
   const { id } = req.params;
   if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
       typeof description !== 'string' || !description.trim() || description.length > 2000 ||
+      (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0)) ||
       !Number.isFinite(price) || price < 0 || price > 10000000 ||
       typeof image !== 'string' || image.length > 2048 || (image && !/^https:\/\//i.test(image)) ||
       (id && !mongoose.isObjectIdOrHexString(id))) {
     return res.status(400).json({ message: 'Enter a name, description, valid price and an optional HTTPS image URL.' });
   }
   const fields = { name: name.trim(), description: description.trim(), price: Math.round(price * 100) / 100, image };
+  if (stock !== undefined) fields.stock = stock;
   try {
     const product = id
       ? await Product.findByIdAndUpdate(id, fields, { new: true, runValidators: true })
