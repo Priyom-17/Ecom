@@ -10,8 +10,9 @@ export default function cancelOrder(identity) {
       }, { status: 'cancelled' }, { new: true, session });
       if (!cancelled) return null;
       for (const item of cancelled.items.filter(item => item.stockReserved)) {
-        await Product.updateOne({ _id: item.productId, stock: { $type: 'number' } },
+        const restored = await Product.updateOne({ _id: item.productId, stock: { $type: 'number' } },
           { $inc: { stock: item.quantity } }, { session });
+        if (!restored.matchedCount) throw new Error('Reserved product stock is missing');
       }
       return cancelled;
     });

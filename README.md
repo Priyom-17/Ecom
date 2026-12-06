@@ -1,39 +1,74 @@
-# TechMania · Ecom
+# TechMania
 
-Preview: https://ecom-preview.onrender.com
-Store management: https://ecom-preview.onrender.com/manage
+TechMania is a Bangladesh technology storefront with catalog browsing, a
+persistent cart, customer accounts, and store management. Customers pay in BDT
+on delivery. The courier collects the amount shown on the order.
 
-## Deploy and operate the preview
+- [API reference](docs/API.md)
+- [Administrator and client handover guide](docs/HANDOVER.md)
+- [Delivery checklist and verification](PROJECT_COMPLETION.md)
+- [Existing Render preview](https://ecom-preview.onrender.com)
 
-Render builds the root Dockerfile on branch `ecom-client-readiness`. Configure
-`MONGO_URL`, `JWT_SECRET` and `JWT_REFRESH_SECRET` in Render. Use `/api/health`
-as the health check. Keep Atlas limited to approved network ranges. Set
-`SEED_PREVIEW_CATALOG=true` only for the preview database.
+## Installation
 
-Sign in as the existing administrator and open Manage store. Add or edit catalog
-entries, archive demo products, and process orders through processing, shipped and
-delivered. When marking an order shipped, enter the courier tracking number if available.
-Cancel pending or processing orders from Manage store. New orders restore the stock
-recorded as reserved at checkout. Review stock manually for older cancelled orders.
-Archived products remain referenced by previous orders.
+Use Node.js 22, npm, and a MongoDB replica set. Atlas clusters and a local MongoDB
+8 replica set support the transactions used to reserve and restore inventory.
 
-## Demo catalog sources
+```sh
+npm --prefix client ci
+npm --prefix server ci
+cp server/.env.example server/.env
+```
 
-Prices are reference snapshots in BDT. Confirm stock, pricing and image usage rights
-with the merchant before publishing a commercial catalog.
+Set `MONGO_URL` and `JWT_SECRET` in `server/.env`. Generate a secret with
+`openssl rand -hex 32`. For a disposable local replica set, you can use Docker:
 
-- Logitech M185: https://www.startech.com.bd/logitech-m185
-- TP-Link Archer C6: https://www.startech.com.bd/tp-link-archer-c6-ac1200-gigabit-router
-- JBL Go 4: https://www.startech.com.bd/jbl-go-4-portable-bluetooth-speaker
-- Kingston NV3: https://www.startech.com.bd/kingston-nv3-500gb-nvme-ssd
+```sh
+docker run -d --name techmania-mongo -p 127.0.0.1:27029:27017 mongo:8.0 --replSet rs0 --bind_ip_all
+docker exec techmania-mongo mongosh --quiet --eval 'rs.initiate()'
+```
 
-## Production handover
+Once MongoDB elects a primary, use
+`mongodb://127.0.0.1:27029/techmania?replicaSet=rs0&directConnection=true`
+as the local connection string. Set `SEED_PREVIEW_CATALOG=true` on a disposable
+local database when you want sample products.
 
-Replace preview contact details, catalog and draft terms with approved merchant
-information. Verify stock, courier coverage and fulfillment procedures. Checkout is cash on delivery only. Confirm who handles dispatch, delivery disputes
-and returns. Configure a verified email provider if email notifications are used,
-and confirm the production hosting and database backup arrangements. Run a
-browser purchase and administrator fulfillment check before opening to customers.
+```sh
+CI=true npm --prefix client run build
+npm --prefix server start
+```
 
-To roll back, select the previous successful release in Render. Preserve database
-records and back up Atlas before any destructive migration.
+Open [the local storefront](http://localhost:8080). The Express service serves
+both the React build and API. For live frontend editing, start the server with
+`CLIENT_ORIGIN=http://localhost:3000` and run
+`REACT_APP_API=http://localhost:8080 npm --prefix client start`.
+
+## Configuration
+
+| Name | Purpose |
+| --- | --- |
+| `MONGO_URL` | Required runtime connection string with a database name. Use a dedicated service user and a replica set. |
+| `JWT_SECRET` | Required signing secret of at least 32 bytes. Rotation invalidates existing sessions. |
+| `PORT` | HTTP port, default 8080. Render supplies a service port. |
+| `CLIENT_ORIGIN` | Optional exact origin for a separately hosted frontend. Leave blank for same-origin deployment. |
+| `REACT_APP_API` | Build-time API origin for a separately hosted frontend. Leave blank for the Docker image. |
+| `SEED_PREVIEW_CATALOG` | Optional opt-in for sample products on a preview or disposable database. |
+| `EMAIL_USER`, `EMAIL_PASS` | Optional SMTP credentials. Configure both to send order confirmations. |
+| `ADMIN_EMAIL` | Optional destination for new-order notifications. |
+| `SMTP_HOST`, `SMTP_PORT` | Optional SMTP host and port. Default Gmail on 465. Other ports use STARTTLS. |
+| `RENDER_GIT_COMMIT` | Render-provided release revision, returned by the readiness endpoint. |
+
+Store deployment secrets in Render and keep local settings in the ignored
+`server/.env`. The browser bundle uses only the public API origin.
+
+## Verification
+
+```sh
+CI=true npm --prefix client test -- --watchAll=false --runInBand
+TEST_MONGO_URL='mongodb://127.0.0.1:27029/?replicaSet=rs0&directConnection=true' npm --prefix server test
+CI=true npm --prefix client run build
+docker build -t techmania .
+```
+
+The API suite generates its own test database and drops that database after the
+run. Always use a dedicated test cluster or local replica set for the suite.

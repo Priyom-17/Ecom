@@ -29,7 +29,7 @@ const Cart = () => {
     event.preventDefault();
     if (submitting.current || !cartItems.length) return;
     if (!auth.user || !auth.token?.accestoken) {
-      navigate('/login');
+      navigate('/login', { state: { from: '/cart' } });
       return;
     }
 
@@ -41,7 +41,7 @@ const Cart = () => {
       quantity: item.quantity,
     }));
 
-    const checkoutStorageKey = 'ecom.pendingCheckout';
+    const checkoutStorageKey = `ecom.pendingCheckout.${auth.user._id || auth.user.email}`;
     const checkoutKey = sessionStorage.getItem(checkoutStorageKey) || crypto.randomUUID();
     sessionStorage.setItem(checkoutStorageKey, checkoutKey);
     try {
@@ -55,7 +55,7 @@ const Cart = () => {
       navigate('/orders');
     } catch (error) {
       if (error.response?.status === 401) {
-        navigate('/login');
+        navigate('/login', { state: { from: '/cart' } });
         return;
       }
       if ([400, 409].includes(error.response?.status)) sessionStorage.removeItem(checkoutStorageKey);
@@ -85,7 +85,7 @@ const Cart = () => {
                 <div className="quantity-controls">
                   <button className="quantity-button" disabled={pending} onClick={() => decreaseQuantity(item._id)}>-</button>
                   <span>{item.quantity}</span>
-                  <button className="quantity-button" disabled={pending || item.quantity >= 99} onClick={() => increaseQuantity(item._id)}>+</button>
+                  <button className="quantity-button" disabled={pending || item.quantity >= Math.min(99, item.stock ?? 99)} onClick={() => increaseQuantity(item._id)}>+</button>
                 </div>
                 <button className="remove-button" disabled={pending} onClick={() => removeFromCart(item._id)}>
                   Remove
@@ -117,7 +117,7 @@ const Cart = () => {
                 value={phone} onChange={event => setPhone(event.target.value)} />
             </label>
           </fieldset>
-          <p>Preview checkout · Cash on delivery · Preview orders do not ship.</p>
+          <p>Cash on delivery.</p>
           <p>Delivery fee: ৳{fee}</p>
           <h3>Total Price: ৳{(totalPrice + fee).toFixed(2)}</h3>
           <button className="confirm-order-button" disabled={pending} type="submit">

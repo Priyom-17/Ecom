@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { AppBar, Toolbar, IconButton, Typography, InputBase, Badge, Button, Box, Menu, MenuItem } from '@mui/material';
-import { NavLink } from 'react-router-dom';
+import { AppBar, Toolbar, IconButton, Typography, InputBase, Badge, Button, Menu, MenuItem } from '@mui/material';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/auth';
 import { useCart } from '../../context/cartcontext';
 import toast from 'react-hot-toast';
@@ -10,6 +10,7 @@ import AccountCircle from '@mui/icons-material/AccountCircle';
 import MenuIcon from '@mui/icons-material/Menu';
 
 const Header = ({ onSearch }) => {
+  const navigate = useNavigate();
   const [auth, setAuth] = useAuth();
   const { cartItems } = useCart(); // Use cartItems from cart context
   const [searchTerm, setSearchTerm] = useState('');
@@ -19,7 +20,7 @@ const Header = ({ onSearch }) => {
   const handleLogout = () => {
     setAuth({
       user: null,
-      token: '',
+      token: { accestoken: '' },
     });
     localStorage.removeItem('auth');
     toast.success('Logout Successfully');
@@ -89,7 +90,10 @@ const Header = ({ onSearch }) => {
           </NavLink>
         </Typography>
 
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+        <form role="search" onSubmit={event => {
+          event.preventDefault();
+          navigate('/');
+        }} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
           <InputBase
             placeholder="Search products…"
             inputProps={{ 'aria-label': 'Search products' }}
@@ -100,9 +104,9 @@ const Header = ({ onSearch }) => {
           <IconButton type="submit" aria-label="search" sx={{ padding: 1 }}>
             <SearchIcon />
           </IconButton>
-        </div>
+        </form>
 
-        <IconButton color="inherit" component={NavLink} to="/cart">
+        <IconButton aria-label="Cart" color="inherit" component={NavLink} to="/cart">
           <Badge badgeContent={cartItems.length} color="secondary">
             <ShoppingCartIcon />
           </Badge>

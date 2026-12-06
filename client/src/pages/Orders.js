@@ -82,12 +82,12 @@ const Orders = () => {
                   {order.items.map((item, index) => (
                     <div key={index} className="order-item">
                       <img
-                        src={item.productId?.image} // Access image from productId
-                        alt={item.productId?.name || "Product"} // Access name from productId
+                        src={item.productImage || item.productId?.image} // Access image from productId
+                        alt={item.productName || item.productId?.name || "Product"} // Access name from productId
                         className="order-item-image"
                       />
                       <div className="order-item-details">
-                        <h4 className="order-item-name">{item.productId?.name || "Product"}</h4>
+                        <h4 className="order-item-name">{item.productName || item.productId?.name || "Product"}</h4>
                         <p className="order-item-price">৳{item.price}</p>
                         <p className="order-item-quantity">Quantity: {item.quantity}</p>
                       </div>

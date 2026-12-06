@@ -7,8 +7,14 @@ export const useCart = () => useContext(CartContext);
 
 export const CartProvider = ({ children }) => {
     const [cartItems, setCartItems] = useState(() => {
-        const savedCartItems = localStorage.getItem("cartItems");
-        return savedCartItems ? JSON.parse(savedCartItems) : [];
+        try {
+            const items = JSON.parse(localStorage.getItem('cartItems'));
+            return Array.isArray(items) ? items.filter(item =>
+                typeof item?._id === 'string' && Number.isInteger(item.quantity) &&
+                item.quantity >= 1 && item.quantity <= 99) : [];
+        } catch {
+            return [];
+        }
     });
 
     useEffect(() => {
@@ -16,19 +22,12 @@ export const CartProvider = ({ children }) => {
     }, [cartItems]);
 
     const addToCart = (product) => {
-        const existingItemIndex = cartItems.findIndex(
-            (item) => item._id === product._id
-        );
-        if (existingItemIndex !== -1) {
-            const updatedCartItems = [...cartItems];
-            updatedCartItems[existingItemIndex].quantity += 1;
-            setCartItems(updatedCartItems);
-        } else {
-            setCartItems((prevItems) => [
-                ...prevItems,
-                { ...product, quantity: 1 },
-            ]);
-        }
+        if (product.stock === 0) return;
+        setCartItems(items => items.some(item => item._id === product._id)
+            ? items.map(item => item._id === product._id
+                ? { ...product, quantity: Math.min(item.quantity + 1, product.stock ?? 99, 99) }
+                : item)
+            : [...items, { ...product, quantity: 1 }]);
     };
 
     const removeFromCart = (productId) => {
@@ -42,21 +41,15 @@ export const CartProvider = ({ children }) => {
     };
 
     const increaseQuantity = (productId) => {
-        const updatedCartItems = cartItems.map((item) =>
-            item._id === productId
-                ? { ...item, quantity: item.quantity + 1 }
-                : item
-        );
-        setCartItems(updatedCartItems);
+        setCartItems(items => items.map(item =>
+            item._id === productId && item.quantity < Math.min(item.stock ?? 99, 99)
+                ? { ...item, quantity: item.quantity + 1 } : item));
     };
 
     const decreaseQuantity = (productId) => {
-        const updatedCartItems = cartItems.map((item) =>
+        setCartItems(items => items.map(item =>
             item._id === productId && item.quantity > 1
-                ? { ...item, quantity: item.quantity - 1 }
-                : item
-        );
-        setCartItems(updatedCartItems);
+                ? { ...item, quantity: item.quantity - 1 } : item));
     };
 
     return (

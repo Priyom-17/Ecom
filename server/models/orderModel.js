@@ -10,6 +10,8 @@ const orderSchema = new mongoose.Schema(
     items: [
       {
         productId: { type: mongoose.Schema.Types.ObjectId, ref: 'Product' },
+        productName: String,
+        productImage: String,
         stockReserved: Boolean,
         quantity: { type: Number, required: true },
         price: { type: Number, required: true },
@@ -18,6 +20,7 @@ const orderSchema = new mongoose.Schema(
     status: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending' },
     trackingNumber: String,
     checkoutKey: String,
+    checkoutFingerprint: { type: String, select: false },
     paymentMethod: { type: String, enum: ['cod'], default: 'cod' },
     delivery: {
       zone: String,

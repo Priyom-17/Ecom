@@ -3,7 +3,7 @@ import axios from 'axios';
 import { useAuth } from '../../context/auth';
 
 const api = `${process.env.REACT_APP_API || ''}/api/v1`;
-const blank = { name: '', description: '', price: '', image: '', stock: '' };
+const blank = { name: '', description: '', price: '', image: '', category: '', stock: '' };
 const nextStatus = { pending: 'processing', processing: 'shipped', shipped: 'delivered' };
 
 export default function ManageStore() {
@@ -68,9 +68,11 @@ export default function ManageStore() {
         <h2 className="text-dark text-start mt-4">Products</h2>
         <form className="mb-4" onSubmit={async event => {
           event.preventDefault();
+          const requestedStock = product.stock === '' || product.stock == null ? undefined : Number(product.stock);
+          const stock = requestedStock === product.originalStock ? undefined : requestedStock;
           const saved = await update(product._id ? 'put' : 'post',
             product._id ? `products/${product._id}` : 'products',
-            { ...product, price: Number(product.price), stock: product.stock === '' || product.stock == null ? undefined : Number(product.stock) });
+            { ...product, price: Number(product.price), stock, expectedStock: product.originalStock });
           if (saved) setProduct(blank);
         }}>
           <fieldset disabled={busy}>
@@ -81,6 +83,10 @@ export default function ManageStore() {
               onChange={event => setProduct({ ...product, description: event.target.value })} /></label>
             <label className="d-block">Price (৳)<input className="form-control" required type="number" min="0" max="10000000" step="0.01" value={product.price}
               onChange={event => setProduct({ ...product, price: event.target.value })} /></label>
+            <label className="d-block">Category
+              <input className="form-control" maxLength={80} value={product.category || ''}
+                onChange={event => setProduct({ ...product, category: event.target.value })} />
+            </label>
             <label className="d-block">Stock quantity
               <input className="form-control" type="number" min="0" step="1" value={product.stock ?? ''}
                 onChange={event => setProduct({ ...product, stock: event.target.value })} />
@@ -92,7 +98,7 @@ export default function ManageStore() {
           </fieldset>
         </form>
         <ul>{products.map(item => <li key={item._id}>{item.name} · ৳{item.price} · {item.stock == null ? "Stock untracked" : `${item.stock} in stock`}{' '}
-          <button type="button" className="btn btn-link" disabled={busy} onClick={() => setProduct(item)}>Edit</button>
+          <button type="button" className="btn btn-link" disabled={busy} onClick={() => setProduct({ ...item, originalStock: item.stock ?? null })}>Edit</button>
           <button type="button" className="btn btn-link" disabled={busy}
             onClick={() => update('patch', `products/${item._id}`, { archived: !item.archived })}>
             {item.archived ? 'Restore' : 'Archive'}
@@ -124,7 +130,7 @@ export default function ManageStore() {
                 {order.delivery?.phone && <> · {order.delivery.phone}</>}
               </p>
             )}
-            <ul>{order.items.map(item => <li key={item._id}>{item.productId?.name || 'Product'} × {item.quantity}</li>)}</ul>
+            <ul>{order.items.map(item => <li key={item._id}>{item.productName || item.productId?.name || 'Product'} × {item.quantity}</li>)}</ul>
             <p>৳{order.total} · {status}</p>
             {['pending', 'processing'].includes(status) && (
               <button type="button" disabled={busy} className="btn btn-outline-danger me-2"

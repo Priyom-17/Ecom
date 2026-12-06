@@ -12,7 +12,6 @@ import Login from './pages/Auth/Login';
 import ManageStore from './pages/user/ManageStore';
 import Profile from './pages/user/Profile';
 import Dashboard from './pages/user/Dashboard';
-import ProtectedRoute from './components/ProtectedRoute';
 import Header from './components/Layout/Header';
 import Cart from './pages/Cart';
 import Orders from './pages/Orders'; // New Orders page to show confirmed orders
@@ -21,23 +20,9 @@ import 'react-toastify/dist/ReactToastify.css';
 import axios from 'axios';
 
 function App() {
-  const [cart, setCart] = useState([]);
-  const [orders, setOrders] = useState([]); // State to keep track of confirmed orders
   const [products, setProducts] = useState([]);
   const [catalogStatus, setCatalogStatus] = useState('loading'); // All products fetched from the backend
-  const [filteredProducts, setFilteredProducts] = useState([]); // Filtered products based on search
   const [searchTerm, setSearchTerm] = useState(''); // State for search term
-
-  // Function to add products to the cart
-  const addToCart = (product) => {
-    setCart([...cart, product]);
-  };
-
-  // Function to confirm order
-  const confirmOrder = (items) => {
-    setOrders([...orders, { id: Date.now(), items }]); // Add a unique order ID and items
-    setCart([]); // Clear the cart after confirming the order
-  };
 
   // Fetch products from the backend
   useEffect(() => {
@@ -46,7 +31,6 @@ function App() {
         const response = await axios.get(`${process.env.REACT_APP_API || ''}/api/v1/products/productData`);
         setProducts(response.data);
         setCatalogStatus('ready');
-        setFilteredProducts(response.data); // Initially set filtered products to all products
       } catch (error) {
         setCatalogStatus('error');
       }
@@ -55,30 +39,18 @@ function App() {
     fetchProducts();
   }, []);
 
-  // Update filtered products based on the search term
-  useEffect(() => {
-    if (searchTerm) {
-      const filtered = products.filter((product) =>
-        product.name.toLowerCase().includes(searchTerm.trim().toLowerCase()) // Filter by initial letters
-      );
-      setFilteredProducts(filtered);
-    } else {
-      setFilteredProducts(products);
-    }
-  }, [searchTerm, products]);
-
-  // Function to handle search input from the Header
-  const handleSearch = (term) => {
-    setSearchTerm(term);
-  };
+  const query = searchTerm.trim().toLowerCase();
+  const filteredProducts = products.filter(product =>
+    [product.name, product.description, product.category].some(field => field?.toLowerCase().includes(query)));
+  const categories = [...new Set(products.map(product => product.category || 'Uncategorized'))].sort();
 
   return (
     <>
-      <Header onSearch={handleSearch} cartItems={cart} /> {/* Pass cartItems and onSearch */}
+      <Header onSearch={setSearchTerm} />
       <Routes>
         <Route
           path="/"
-          element={<Homepage addToCart={addToCart} filteredProducts={filteredProducts} catalogStatus={catalogStatus} />} /> {/* Pass filtered products */}
+          element={<Homepage categories={categories} filteredProducts={filteredProducts} catalogStatus={catalogStatus} />} /> {/* Pass filtered products */}
         <Route
           path="/dashboard"
           element={<Dashboard /> }
@@ -90,8 +62,8 @@ function App() {
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/policy" element={<Policy />} />
-        <Route path="/cart" element={<Cart cartItems={cart} onConfirmOrder={confirmOrder} />} /> {/* Pass the confirm order function */}
-        <Route path="/orders" element={<Orders orders={orders} />} /> {/* Route for Orders */}
+        <Route path="/cart" element={<Cart />} /> {/* Pass the confirm order function */}
+        <Route path="/orders" element={<Orders />} /> {/* Route for Orders */}
         <Route path="*" element={<Pagenotfound />} />
       </Routes>
       <ToastContainer />

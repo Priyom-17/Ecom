@@ -28,8 +28,7 @@ const Register = () => {
             toast.error(res.data.message);
         }
     } catch (error) {
-        console.log(error)
-        toast.error('something went wrong')
+        toast.error(error.response?.data?.message || 'Could not create your account.')
     }
   }
 
@@ -47,10 +46,10 @@ const Register = () => {
     <input type="email" value={email} onChange={(e)=> setEmail(e.target.value)} className="form-control" id="exampleInputEmail1" placeholder='Enter Your Email' required/>
   </div>
   <div className="mb-3">
-    <input type="password" value={password} onChange={(e)=> setPassword(e.target.value)} className="form-control" id="exampleInputPassword1" placeholder='Enter Password' required />
+    <input type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e)=> setPassword(e.target.value)} className="form-control" id="exampleInputPassword1" placeholder='Enter Password' required />
   </div>
   <div className="mb-3">
-    <input type="text" value={phone} onChange={(e)=> setPhone(e.target.value)} className="form-control" id="exampleInputNumber" placeholder='Enter Your Number' required/>
+    <input type="tel" pattern="01[3-9][0-9]{8}" value={phone} onChange={(e)=> setPhone(e.target.value)} className="form-control" id="exampleInputNumber" placeholder='Enter Your Number' required/>
   </div>
   <button type="submit"  className="btn btn-primary">Register</button>
 </form>

@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto';
 import express from "express";
+import { rateLimit } from 'express-rate-limit';
 import {
     loginController,
     registerController,
@@ -17,9 +19,16 @@ import cancelOrder from '../config/cancelOrder.js';
 
 const router = express.Router();
 
-router.post("/register", registerController);
+const authLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { message: 'Too many attempts. Try again later.' },
+});
 
-router.post("/login", loginController);
+router.post('/register', authLimit, registerController);
+router.post('/login', authLimit, loginController);
 
 router.get("/test", requireSignIn, isAdmin, testController);
 
@@ -61,6 +70,7 @@ router.post('/orders/:id/cancel', requireSignIn, async (req, res, next) => {
 router.get('/orders', requireSignIn, async (req, res) => {
     try {
         const orders = await Order.find({ userId: req.user._id })
+            .sort({ createdAt: -1 })
             .populate({
                 path: 'items.productId',
                 select: 'name image' // Specify the fields to retrieve
@@ -76,6 +86,7 @@ router.get('/product-stats', async (req, res) => {
     try {
         // Aggregate orders to calculate total quantities for each product
         const productStats = await Order.aggregate([
+            { $match: { status: "delivered" } },
             { $unwind: "$items" }, // Flatten the array of items
             {
                 $group: {
@@ -115,7 +126,7 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
     if (paymentMethod !== 'cod') {
         return res.status(400).json({ message: 'Choose cash on delivery. Online payment is not active.' });
     }
-    if (typeof checkoutKey !== 'string' || !/^[a-f0-9-]{36}$/.test(checkoutKey) ||
+    if (typeof checkoutKey !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(checkoutKey) ||
         !Object.hasOwn(fees, delivery?.zone) ||
         typeof delivery.address !== 'string' || delivery.address.trim().length < 10 ||
         delivery.address.length > 300 || typeof delivery.phone !== 'string' ||
@@ -126,7 +137,7 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         zone: delivery.zone, address: delivery.address.trim(),
         phone: delivery.phone, fee: fees[delivery.zone],
     };
-    const identity = { userId: req.user._id, checkoutKey };
+    const identity = { userId: req.user._id, checkoutKey: checkoutKey.toLowerCase() };
     const requested = req.body?.order?.items;
     if (!Array.isArray(requested) || requested.length < 1 || requested.length > 100) {
         return res.status(400).json({ message: "Add between 1 and 100 products to your cart." });
@@ -145,56 +156,51 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         quantities.set(id, item.quantity);
     }
 
+    const checkoutFingerprint = createHash('sha256')
+        .update(JSON.stringify({ items: [...quantities].sort(), shipping })).digest('hex');
+    function replay(order) {
+        if (order.checkoutFingerprint && order.checkoutFingerprint !== checkoutFingerprint) {
+            return res.status(409).json({ message: 'This checkout key was used for another order. Review My Orders.' });
+        }
+        const previous = order.toObject();
+        delete previous.checkoutFingerprint;
+        return res.json({ message: 'Order already confirmed.', order: previous });
+    }
+
     try {
-        const existing = await Order.findOne(identity);
-        if (existing) return res.json({ message: 'Order already confirmed.', order: existing });
+        const existing = await Order.findOne(identity).select('+checkoutFingerprint');
+        if (existing) return replay(existing);
+        const customer = await User.findById(req.user._id).select('name email');
+        if (!customer) return res.status(401).json({ message: 'Please sign in again.' });
 
-        const [customer, products] = await Promise.all([
-            User.findById(req.user._id).select("name email phone"),
-            Product.find({ _id: { $in: [...quantities.keys()] }, archived: { $ne: true } }).select("name image price"),
-        ]);
-        if (!customer) {
-            return res.status(401).json({ message: "Please sign in again." });
-        }
-        if (products.length !== quantities.size ||
-            products.some(({ price }) => !Number.isFinite(price) || price < 0)) {
-            return res.status(409).json({ message: "Some items are unavailable. Refresh your cart." });
-        }
-
-        const items = products.map(product => ({
-            productId: product._id,
-            quantity: quantities.get(String(product._id)),
-            price: Math.round(product.price * 100) / 100,
-        }));
-        const total = items.reduce((sum, item) =>
-            sum + Math.round(item.price * 100) * item.quantity, 0) / 100 + shipping.fee;
         const order = await mongoose.connection.transaction(async session => {
-            for (const item of items) {
-                const product = await Product.findOneAndUpdate(
-                    { _id: item.productId, archived: { $ne: true }, stock: { $gte: item.quantity } },
-                    { $inc: { stock: -item.quantity } }, { session },
+            const items = [];
+            for (const [productId, quantity] of [...quantities].sort()) {
+                const active = { _id: productId, archived: { $ne: true } };
+                const reserved = await Product.findOneAndUpdate(
+                    { ...active, stock: { $gte: quantity } },
+                    { $inc: { stock: -quantity } }, { session },
                 );
-                item.stockReserved = Boolean(product);
-                if (!product) {
-                    const untracked = await Product.exists({
-                        _id: item.productId, archived: { $ne: true }, stock: { $exists: false },
-                    }).session(session);
-                    if (!untracked) throw Object.assign(new Error('Unavailable stock'), { status: 409 });
+                const product = reserved ?? await Product.findOne({
+                    ...active, stock: { $exists: false },
+                }).session(session);
+                if (!product || !Number.isFinite(product.price) || product.price < 0) {
+                    throw Object.assign(new Error('Unavailable product'), { status: 409 });
                 }
+                items.push({
+                    productId, quantity, price: Math.round(product.price * 100) / 100,
+                    productName: product.name, productImage: product.image, stockReserved: Boolean(reserved),
+                });
             }
+            const total = (items.reduce((sum, item) =>
+                sum + Math.round(item.price * 100) * item.quantity, 0) + shipping.fee * 100) / 100;
             const [saved] = await Order.create(
-                [{ ...identity, items, total, delivery: shipping, paymentMethod }], { session },
+                [{ ...identity, checkoutFingerprint, items, total, delivery: shipping, paymentMethod }], { session },
             );
             return saved;
         });
-        const productById = new Map(products.map(product => [String(product._id), product]));
-        const receipt = {
-            ...order.toObject(),
-            items: items.map(item => ({
-                ...item,
-                productId: productById.get(String(item.productId)),
-            })),
-        };
+        const receipt = order.toObject();
+        delete receipt.checkoutFingerprint;
 
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
             const notifications = [sendOrderConfirmationEmail(receipt, customer.email)];
@@ -203,7 +209,7 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
                     ...receipt,
                     customerName: customer.name,
                     customerEmail: customer.email,
-                    customerPhone: customer.phone,
+                    customerPhone: shipping.phone,
                 }));
             }
             await Promise.allSettled(notifications);
@@ -211,8 +217,8 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
         return res.status(201).json({ message: "Order confirmed.", order: receipt });
     } catch (error) {
         if (error.code === 11000 || error.status === 409) {
-            const existing = await Order.findOne(identity).catch(() => null);
-            if (existing) return res.json({ message: 'Order already confirmed.', order: existing });
+            const existing = await Order.findOne(identity).select('+checkoutFingerprint').catch(() => null);
+            if (existing) return replay(existing);
         }
         if (error.status === 409) {
             return res.status(409).json({ message: 'One or more products no longer have enough stock.' });

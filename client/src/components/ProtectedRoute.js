@@ -7,7 +7,7 @@ import { isTokenExpired } from '../utils/auth';
 import { toast } from 'react-toastify'; // Import toast for showing messages
 
 const ProtectedRoute = ({ children }) => {
-  const [auth, setAuth] = useAuth();
+  const [auth] = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
 

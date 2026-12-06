@@ -1,41 +1,26 @@
-import JWT from 'jsonwebtoken'
-import userModel from '../models/userModel.js';
+import JWT from 'jsonwebtoken';
+import mongoose from 'mongoose';
+import User from '../models/userModel.js';
 
-export const requireSignIn = async (req, res, next) => {
-    try {
-        const token = req.headers.authorization.split(" ")[1]; // Get token from Bearer
-        if (!token) return res.status(401).send({ success: false, message: "No token provided." });
-
-        const decode = JWT.verify(token, process.env.JWT_SECRET);
-        req.user = decode;
-        next();
-    } catch (error) {
-        console.error(error);
-        return res.status(401).send({ success: false, message: "Unauthorized access." });
+export function requireSignIn(req, res, next) {
+  const match = /^Bearer ([^\s]+)$/i.exec(req.get('authorization') || '');
+  try {
+    const claims = match && JWT.verify(match[1], process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    if (claims && mongoose.isObjectIdOrHexString(claims._id)) {
+      req.user = claims;
+      return next();
     }
-};
+  } catch {
+    // Invalid and expired tokens receive the same response.
+  }
+  res.status(401).json({ success: false, message: 'Sign in to continue.' });
+}
 
-//admin access
-export const isAdmin= async (req,res,next)=> {
-    try {
-        const user=await userModel.findById(req.user._id)
-        if(user?.role!==1){
-            return res.status(401).send({
-                success:false,
-                message:"Unauthorize Access"
-            });
-        }
-        else{
-            next();
-        }
-        
-    } catch (error) {
-        console.log(error);
-        res.status(401).send({
-            success:false,
-            message:"Error in Admin Middleware",
-
-        });
-        
-    }
+export async function isAdmin(req, res, next) {
+  try {
+    if (await User.exists({ _id: req.user._id, role: 1 })) return next();
+    res.status(403).json({ success: false, message: 'Administrator access is required.' });
+  } catch (error) {
+    next(error);
+  }
 }

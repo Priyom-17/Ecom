@@ -1,97 +1,51 @@
-import { comparePassword, hashPassword } from "../helpers/authHelper.js";
-import userModel from "../models/userModel.js";
-import JWT from "jsonwebtoken";
+import { comparePassword, hashPassword } from '../helpers/authHelper.js';
+import User from '../models/userModel.js';
+import JWT from 'jsonwebtoken';
 
-export const registerController = async (req, res) => {
+function normalizeEmail(value) {
+  if (typeof value !== 'string') return '';
+  return value.trim().toLowerCase();
+}
+
+export async function registerController(req, res, next) {
+  const { name, password, phone, address = '' } = req.body || {};
+  const email = normalizeEmail(req.body?.email);
+  if (typeof name !== 'string' || !name.trim() || name.length > 100 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72 ||
+      typeof phone !== 'string' || !/^01[3-9][0-9]{8}$/.test(phone) ||
+      typeof address !== 'string' || address.length > 300) {
+    return res.status(400).json({ success: false, message: 'Enter a valid name, email, Bangladesh mobile number, and an 8-character or longer password (up to 72 bytes).' });
+  }
   try {
-    const { name, email, password, phone, address } = req.body;
-    if (!name) {
-      return res.send({ error: "Name is Required" });
-    }
-    if (!email) {
-      return res.send({ error: "Email is Required" });
-    }
-    if (!password) {
-      return res.send({ error: "Password is Required" });
-    }
-    if (!phone) {
-      return res.send({ error: "Phone is Required" });
-    }
-    const existingUser = await userModel.findOne({ email });
+    const existing = await User.exists({ email }).collation({ locale: 'en', strength: 2 });
+    if (existing) return res.status(409).json({ success: false, message: 'An account already uses this email.' });
+    await User.create({ name: name.trim(), email, phone, address: address.trim(), password: await hashPassword(password) });
+    res.status(201).json({ success: true, message: 'Account created. Sign in to continue.' });
+  } catch (error) {
+    if (error.code === 11000) return res.status(409).json({ success: false, message: 'An account already uses this email.' });
+    next(error);
+  }
+}
 
-    if (existingUser) {
-      return res.status(200).send({
-        success: true,
-        message: "User Already Exist",
-      });
-    }
-
-    const hashedPassword = await hashPassword(password);
-
-    const user = await new userModel({ name, email, phone, address, password: hashedPassword }).save();
-
-    res.status(201).send({
-      success: true,
-      message: "User Register Successful",
+export async function loginController(req, res, next) {
+  const { password } = req.body || {};
+  const email = normalizeEmail(req.body?.email);
+  const invalid = () => res.status(401).json({ success: false, message: 'Invalid email or password.' });
+  if (!email || email.length > 254 || typeof password !== 'string' || Buffer.byteLength(password) > 72) return invalid();
+  try {
+    const user = await User.findOne({ email }) ??
+      await User.findOne({ email }).collation({ locale: 'en', strength: 2 });
+    if (!user || !await comparePassword(password, user.password)) return invalid();
+    const accestoken = JWT.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: '1d' });
+    res.json({
+      success: true, message: 'Signed in.',
+      user: { _id: user._id, name: user.name, email: user.email, phone: user.phone, role: user.role },
+      accestoken,
     });
   } catch (error) {
-    console.log(error);
-    res.status(500).send({
-      success: false,
-      message: "Error in Registration",
-    });
+    next(error);
   }
-};
+}
 
-//Login
-export const loginController = async (req, res) => {
-  try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(404).send({
-        success: false,
-        message: "Invalid email or password",
-      });
-    }
-    const user = await userModel.findOne({ email });
-    if (!user) {
-      return res.status(404).send({
-        success: false,
-        message: "Email is not Registered",
-      });
-    }
-    const match = await comparePassword(password, user.password);
-    if (!match) {
-      return res.status(200).send({
-        success: false,
-        message: "Invalid password",
-      });
-    }
-    //token
-    const accestoken = await JWT.sign({ _id: user._id }, process.env.JWT_SECRET, { expiresIn: "1d" });
-    const refreshtoken = await JWT.sign({ _id: user._id }, process.env.JWT_REFRESH_SECRET, { expiresIn: "1d" });
-    res.status(200).send({
-      success: true,
-      message: "Login Successful",
-      user: {
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        role: user.role,
-      },
-      accestoken,refreshtoken
-    });
-
-  } catch (error) {
-    console.log(error);
-    res.status(500).send({
-      success: false,
-      message: "Error in login",
-    });
-  }
-};
-
-//testcontroller
-export const testController = (req, res) => {
-  res.send("protected Route");
-};
+export const testController = (req, res) => res.send('protected Route');

@@ -19,14 +19,17 @@ function ProductImage({ product }) {
 
 const formatPrice = price => `৳${Number(price).toLocaleString('en-BD')}`;
 
-export default function Homepage({ filteredProducts, catalogStatus }) {
+export default function Homepage({ filteredProducts, catalogStatus, categories }) {
   const [sort, setSort] = useState('featured');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [priceLimit, setPriceLimit] = useState('');
+  const [category, setCategory] = useState('');
   const products = filteredProducts.filter(product =>
+    (!category || (product.category || 'Uncategorized') === category) &&
     (!availableOnly || product.stock !== 0) &&
     (priceLimit === '' || product.price <= Number(priceLimit)));
   function resetFilters() {
+    setCategory('');
     setAvailableOnly(false);
     setPriceLimit('');
     setSort('featured');
@@ -57,6 +60,12 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
         {catalogStatus === 'ready' && products.length === 0 && <p>No matching products.</p>}
         {catalogStatus === 'ready' && filteredProducts.length > 0 && (
           <div className="storefront-intro bg-white text-dark py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <label>Category
+              <select className="form-select" value={category} onChange={event => setCategory(event.target.value)}>
+                <option value="">All categories</option>
+                {categories.map(name => <option key={name}>{name}</option>)}
+              </select>
+            </label>
             <span>{products.length} {products.length === 1 ? 'product' : 'products'}</span>
             <label><input type="checkbox" checked={availableOnly} onChange={event => setAvailableOnly(event.target.checked)} /> Hide sold-out products</label>
             <label className="d-flex align-items-center gap-2">
@@ -64,7 +73,7 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
               <input className="form-control w-auto" type="number" min="0" value={priceLimit}
                 onChange={event => setPriceLimit(event.target.value)} />
             </label>
-            {(availableOnly || priceLimit !== '' || sort !== 'featured') &&
+            {(category || availableOnly || priceLimit !== '' || sort !== 'featured') &&
               <button className="btn btn-outline-secondary" type="button" onClick={resetFilters}>Reset filters</button>}
             <label className="d-flex align-items-center gap-2">
               Sort by

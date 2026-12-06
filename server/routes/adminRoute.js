@@ -63,10 +63,12 @@ router.patch('/orders/:id', async (req, res, next) => {
 });
 
 async function saveProduct(req, res, next) {
-  const { name, description, price, stock, image = '' } = req.body;
+  const { name, description, price, stock, expectedStock, category, image = '' } = req.body || {};
   const { id } = req.params;
   if (typeof name !== 'string' || !name.trim() || name.length > 120 ||
       typeof description !== 'string' || !description.trim() || description.length > 2000 ||
+      (category !== undefined && (typeof category !== 'string' || category.length > 80)) ||
+      (expectedStock !== undefined && expectedStock !== null && (!Number.isSafeInteger(expectedStock) || expectedStock < 0)) ||
       (stock !== undefined && (!Number.isSafeInteger(stock) || stock < 0)) ||
       !Number.isFinite(price) || price < 0 || price > 10000000 ||
       typeof image !== 'string' || image.length > 2048 || (image && !/^https:\/\//i.test(image)) ||
@@ -74,11 +76,19 @@ async function saveProduct(req, res, next) {
     return res.status(400).json({ message: 'Enter a name, description, valid price and an optional HTTPS image URL.' });
   }
   const fields = { name: name.trim(), description: description.trim(), price: Math.round(price * 100) / 100, image };
-  if (stock !== undefined) fields.stock = stock;
+  if (category !== undefined) fields.category = category.trim();
+  if (stock !== undefined || !id) fields.stock = stock ?? 0;
   try {
+    const filter = { _id: id };
+    if (id && stock !== undefined && expectedStock !== undefined) {
+      filter.stock = expectedStock === null ? { $exists: false } : expectedStock;
+    }
     const product = id
-      ? await Product.findByIdAndUpdate(id, fields, { new: true, runValidators: true })
+      ? await Product.findOneAndUpdate(filter, fields, { new: true, runValidators: true })
       : await Product.create(fields);
+    if (!product && Object.hasOwn(filter, 'stock') && await Product.exists({ _id: id })) {
+      return res.status(409).json({ message: 'Stock changed. Reload the product before updating stock.' });
+    }
     if (!product) return res.status(404).json({ message: 'Product not found.' });
     res.status(id ? 200 : 201).json(product);
   } catch (error) {
@@ -94,7 +104,7 @@ router.get('/products', async (req, res, next) => {
 });
 
 router.patch('/products/:id', async (req, res, next) => {
-  const { archived } = req.body;
+  const { archived } = req.body || {};
   if (!mongoose.isObjectIdOrHexString(req.params.id) || typeof archived !== 'boolean') {
     return res.status(400).json({ message: 'Invalid product or visibility.' });
   }

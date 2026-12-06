@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { Card, CardContent, Typography, Grid, Box } from '@mui/material';
+import { Typography, Box } from '@mui/material';
 import axios from 'axios';
 import Layout from '../../components/Layout/Layout';
 

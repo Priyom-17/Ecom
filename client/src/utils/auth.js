@@ -3,7 +3,10 @@ import { jwtDecode } from "jwt-decode";
 
 export const isTokenExpired = (token) => {
   if (!token) return true;
-  const { exp } = jwtDecode(token);
-  if (!exp) return true;
-  return Date.now() >= exp * 1000;
+  try {
+    const { exp } = jwtDecode(token);
+    return !exp || Date.now() >= exp * 1000;
+  } catch {
+    return true;
+  }
 };
