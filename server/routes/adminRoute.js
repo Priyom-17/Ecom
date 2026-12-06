@@ -18,6 +18,30 @@ router.get('/orders', async (req, res, next) => {
   }
 });
 
+router.post('/orders/:id/cancel', async (req, res, next) => {
+  if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid order.' });
+  }
+  try {
+    const order = await mongoose.connection.transaction(async session => {
+      const cancelled = await Order.findOneAndUpdate({
+        _id: req.params.id,
+        $or: [{ status: { $in: ['pending', 'processing'] } }, { status: { $exists: false } }],
+      }, { status: 'cancelled' }, { new: true, session });
+      if (!cancelled) return null;
+      for (const item of cancelled.items.filter(item => item.stockReserved)) {
+        await Product.updateOne({ _id: item.productId, stock: { $type: 'number' } },
+          { $inc: { stock: item.quantity } }, { session });
+      }
+      return cancelled;
+    });
+    if (!order) return res.status(409).json({ message: 'Only pending or processing orders can be cancelled.' });
+    res.json(order);
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.patch('/orders/:id', async (req, res, next) => {
   const { status } = req.body;
   const previous = { processing: 'pending', shipped: 'processing', delivered: 'shipped' };

@@ -137,6 +137,7 @@ router.post("/confirm-order", requireSignIn, async (req, res) => {
                     { _id: item.productId, archived: { $ne: true }, stock: { $gte: item.quantity } },
                     { $inc: { stock: -item.quantity } }, { session },
                 );
+                item.stockReserved = Boolean(product);
                 if (!product) {
                     const untracked = await Product.exists({
                         _id: item.productId, archived: { $ne: true }, stock: { $exists: false },

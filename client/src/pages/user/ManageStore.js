@@ -107,7 +107,7 @@ export default function ManageStore() {
           <label>Status
             <select className="form-select" value={orderStatus} onChange={event => setOrderStatus(event.target.value)}>
               <option value="">All statuses</option>
-              {['pending', 'processing', 'shipped', 'delivered'].map(status =>
+              {['pending', 'processing', 'shipped', 'delivered', 'cancelled'].map(status =>
                 <option key={status} value={status}>{status}</option>)}
             </select>
           </label>
@@ -125,6 +125,12 @@ export default function ManageStore() {
             )}
             <ul>{order.items.map(item => <li key={item._id}>{item.productId?.name || 'Product'} × {item.quantity}</li>)}</ul>
             <p>৳{order.total} · {status}</p>
+            {['pending', 'processing'].includes(status) && (
+              <button type="button" disabled={busy} className="btn btn-outline-danger me-2"
+                onClick={() => {
+                  if (window.confirm('Cancel this order?')) update('post', `orders/${order._id}/cancel`);
+                }}>Cancel order</button>
+            )}
             {nextStatus[status] && <button type="button" disabled={busy} className="btn btn-outline-primary"
               onClick={() => update('patch', `orders/${order._id}`, { status: nextStatus[status] })}>
               Mark as {nextStatus[status]}
