@@ -20,6 +20,11 @@ function ProductImage({ product }) {
 const formatPrice = price => `৳${Number(price).toLocaleString('en-BD')}`;
 
 export default function Homepage({ filteredProducts, catalogStatus }) {
+  const [sort, setSort] = useState('featured');
+  const products = [...filteredProducts];
+  if (sort === 'low') products.sort((a, b) => a.price - b.price);
+  if (sort === 'high') products.sort((a, b) => b.price - a.price);
+  if (sort === 'name') products.sort((a, b) => a.name.localeCompare(b.name));
   const [selected, setSelected] = useState(null);
   const { cartItems, addToCart } = useCart();
   const inCart = product => cartItems.some(item => item._id === product._id);
@@ -41,8 +46,22 @@ export default function Homepage({ filteredProducts, catalogStatus }) {
         {catalogStatus === 'loading' && <p role="status">Loading products…</p>}
         {catalogStatus === 'error' && <p role="alert">The catalog couldn’t load. Refresh to try again.</p>}
         {catalogStatus === 'ready' && filteredProducts.length === 0 && <p>No matching products.</p>}
+        {catalogStatus === 'ready' && products.length > 0 && (
+          <div className="storefront-intro bg-white text-dark py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span>{products.length} {products.length === 1 ? 'product' : 'products'}</span>
+            <label className="d-flex align-items-center gap-2">
+              Sort by
+              <select className="form-select w-auto" value={sort} onChange={event => setSort(event.target.value)}>
+                <option value="featured">Featured</option>
+                <option value="low">Price: low to high</option>
+                <option value="high">Price: high to low</option>
+                <option value="name">Name: A to Z</option>
+              </select>
+            </label>
+          </div>
+        )}
         <div className="storefront-grid">
-          {filteredProducts.map(product => (
+          {products.map(product => (
             <article className="storefront-card" key={product._id}>
               <ProductImage product={product} />
               <div className="storefront-details">
