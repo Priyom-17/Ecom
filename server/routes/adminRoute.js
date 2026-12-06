@@ -4,6 +4,8 @@ import Product from '../models/Product.js';
 import Order from '../models/orderModel.js';
 import { isAdmin, requireSignIn } from '../middlewares/authMiddleware.js';
 
+import cancelOrder from '../config/cancelOrder.js';
+
 const router = express.Router();
 router.use(requireSignIn, isAdmin);
 
@@ -23,18 +25,7 @@ router.post('/orders/:id/cancel', async (req, res, next) => {
     return res.status(400).json({ message: 'Invalid order.' });
   }
   try {
-    const order = await mongoose.connection.transaction(async session => {
-      const cancelled = await Order.findOneAndUpdate({
-        _id: req.params.id,
-        $or: [{ status: { $in: ['pending', 'processing'] } }, { status: { $exists: false } }],
-      }, { status: 'cancelled' }, { new: true, session });
-      if (!cancelled) return null;
-      for (const item of cancelled.items.filter(item => item.stockReserved)) {
-        await Product.updateOne({ _id: item.productId, stock: { $type: 'number' } },
-          { $inc: { stock: item.quantity } }, { session });
-      }
-      return cancelled;
-    });
+    const order = await cancelOrder({ _id: req.params.id });
     if (!order) return res.status(409).json({ message: 'Only pending or processing orders can be cancelled.' });
     res.json(order);
   } catch (error) {

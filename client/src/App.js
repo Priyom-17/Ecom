@@ -10,6 +10,7 @@ import Pagenotfound from './pages/Pagenotfound';
 import Register from './pages/Auth/Register';
 import Login from './pages/Auth/Login';
 import ManageStore from './pages/user/ManageStore';
+import Profile from './pages/user/Profile';
 import Dashboard from './pages/user/Dashboard';
 import ProtectedRoute from './components/ProtectedRoute';
 import Header from './components/Layout/Header';
@@ -82,6 +83,7 @@ function App() {
           path="/dashboard"
           element={<Dashboard /> }
         />
+        <Route path="/profile" element={<Profile />} />
         <Route path="/manage" element={<ManageStore />} />
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<Login />} />

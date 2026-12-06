@@ -10,6 +10,8 @@ const Orders = () => {
   const [auth] = useAuth();
   const token = auth.token?.accestoken;
   const [loadedToken, setLoadedToken] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [cancelling, setCancelling] = useState(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -29,13 +31,31 @@ const Orders = () => {
       setFailed(true);
       setLoadedToken(token);
     });
-    return () => controller.abort();
+    async function cancel(id) {
+    if (!window.confirm('Cancel this order?')) return;
+    setCancelling(id);
+    setNotice('');
+    try {
+      await axios.post(`${process.env.REACT_APP_API || ''}/api/v1/auth/orders/${id}/cancel`, {}, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setOrders(current => current.map(order => order._id === id ? { ...order, status: 'cancelled' } : order));
+    } catch (error) {
+      setNotice(error.response?.data?.message || 'Cancellation could not be confirmed. Refresh your orders.');
+    } finally {
+      setCancelling(null);
+    }
+  }
+
+  return () => controller.abort();
   }, [token]);
 
   return (
     <Layout title="My Orders">
       <div className="orders-container">
         <h2 className="orders-title">My Orders</h2>
+        {token && <Link to="/profile">My profile</Link>}
+        {notice && <p role="alert">{notice}</p>}
         {!token ? (
           <p><Link to="/login">Sign in</Link> to see your orders.</p>
         ) : loadedToken !== token ? (
@@ -54,6 +74,10 @@ const Orders = () => {
                 {order.trackingNumber && <p>Tracking number: {order.trackingNumber}</p>}
                 <p>Order status: {order.status || "pending"}</p>
                 {order.delivery?.address && <p>Delivery: {order.delivery.address} · ৳{order.delivery.fee}</p>}
+                {['pending', 'processing'].includes(order.status || 'pending') && (
+                  <button type="button" className="btn btn-outline-danger" disabled={Boolean(cancelling)}
+                    onClick={() => cancel(order._id)}>Cancel order</button>
+                )}
                 <div className="order-items">
                   {order.items.map((item, index) => (
                     <div key={index} className="order-item">

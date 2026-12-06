@@ -13,6 +13,8 @@ import {
     sendOrderConfirmationEmail,
     sendOrderNotificationEmail,
 } from "../config/sendmail.js";
+import cancelOrder from '../config/cancelOrder.js';
+
 const router = express.Router();
 
 router.post("/register", registerController);
@@ -20,6 +22,41 @@ router.post("/register", registerController);
 router.post("/login", loginController);
 
 router.get("/test", requireSignIn, isAdmin, testController);
+
+router.get('/profile', requireSignIn, async (req, res, next) => {
+    try {
+        const profile = await User.findById(req.user._id).select('name email phone address');
+        if (!profile) return res.status(404).json({ message: 'Account not found.' });
+        res.json(profile);
+    } catch (error) { next(error); }
+});
+
+router.patch('/profile', requireSignIn, async (req, res, next) => {
+    const { name, phone, address = '' } = req.body || {};
+    if (typeof name !== 'string' || !name.trim() || name.length > 100 ||
+        typeof phone !== 'string' || !/^01[3-9][0-9]{8}$/.test(phone) ||
+        typeof address !== 'string' || address.length > 300) {
+        return res.status(400).json({ message: 'Enter a valid name, mobile number and address.' });
+    }
+    try {
+        const profile = await User.findByIdAndUpdate(req.user._id,
+            { name: name.trim(), phone, address: address.trim() },
+            { new: true, runValidators: true }).select('name email phone address');
+        if (!profile) return res.status(404).json({ message: 'Account not found.' });
+        res.json(profile);
+    } catch (error) { next(error); }
+});
+
+router.post('/orders/:id/cancel', requireSignIn, async (req, res, next) => {
+    if (!mongoose.isObjectIdOrHexString(req.params.id)) {
+        return res.status(400).json({ message: 'Invalid order.' });
+    }
+    try {
+        const order = await cancelOrder({ _id: req.params.id, userId: req.user._id });
+        if (!order) return res.status(409).json({ message: 'This order is unavailable for cancellation.' });
+        res.json({ status: order.status });
+    } catch (error) { next(error); }
+});
 
 router.get('/orders', requireSignIn, async (req, res) => {
     try {
